@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Google Calendar · XNK Coach</title>
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon-coach.png">
+<link rel="stylesheet" href="__THEME__">
+<style>
+  html body .auth-form .auth-logo { background: #eeeeee; color: #0b0b0b; }
+  .kl-who { border: 1px solid var(--border-strong, var(--border)); border-radius: 14px; background: var(--surface); padding: 14px 16px; margin: 0 0 16px; }
+  .kl-who b { display: block; font-size: var(--fs-lg); overflow-wrap: anywhere; }
+  .kl-who span { color: var(--fg-muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+  .kl-btns { display: flex; flex-direction: column; gap: 10px; }
+  [hidden] { display: none !important; }
+  a[class] { text-decoration: none; }
+</style>
+</head>
+<body>
+<!-- Phase AY (docs/kalender/README.md): Google sends the coach back here (?state=…&code=…, or ?error=…). The coach sees
+     which XNK account the calendar will be joined to and says yes; a link from somebody else shows somebody else's name. -->
+<div class="auth" role="main">
+  <div class="auth-form">
+    <div class="auth-logo"><span class="logo-mark"></span></div>
+    <p class="eyebrow">XNK Coach</p>
+    <h1 class="auth-title" id="t">Google Calendar</h1>
+    <p class="auth-sub" id="s" aria-live="polite"></p>
+    <div class="kl-who" id="who" hidden><b id="name"></b><span id="acc"></span></div>
+    <div class="kl-btns">
+      <button class="btn btn-primary btn-block" id="yes" type="button" hidden></button>
+      <a class="btn btn-secondary btn-block" id="home" href="/"></a>
+    </div>
+  </div>
+  <div class="auth-art" aria-hidden="true"><div class="art-grid"></div><span class="logo-mark art-logo"></span></div>
+</div>
+<script>
+(function () {
+  var API = __ENGINE__;
+  var $ = function (id) { return document.getElementById(id); };
+  var q = new URLSearchParams(location.search), state = q.get('state') || '', code = q.get('code') || '', refused = q.get('error');
+  // The code never stays in the address bar or the history.
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  var EN = { wait: 'One moment…', ask: 'Connect Google Calendar to this account?', yes: 'Connect', no: 'Cancel', back: 'Open the app', ok: 'Connected',
+    both: 'Your sessions now appear in the "XNK" calendar, and your own events close those hours for clients.', out: 'Your sessions now appear in the "XNK" calendar. Busy hours are not read.', busy: 'Your own events now close those hours for clients. Sessions are not added to Google.',
+    close: 'You can close this page.', bad: 'Not connected', net: 'No connection. Check your internet, then try again.', refused: 'You chose not to give permission. Nothing was connected.', sent: 'If you did not start this yourself, tap Cancel.' };
+  var ID = { wait: 'Sebentar…', ask: 'Sambungkan Google Calendar ke akun ini?', yes: 'Sambungkan', no: 'Batal', back: 'Buka aplikasi', ok: 'Tersambung',
+    both: 'Sesi Anda masuk ke kalender "XNK", dan acara Anda menutup jam booking klien.', out: 'Sesi Anda masuk ke kalender "XNK". Jam sibuk tidak dibaca.', busy: 'Acara Anda menutup jam booking klien. Sesi tidak dikirim ke Google.',
+    close: 'Halaman ini boleh ditutup.', bad: 'Belum tersambung', net: 'Tidak ada sambungan. Periksa internet, lalu coba lagi.', refused: 'Izin tidak diberikan. Tidak ada yang disambungkan.', sent: 'Bila bukan Anda yang memulai, ketuk Batal.' };
+  var X = /^id|^ms/i.test(navigator.language || 'id') ? ID : EN;
+  if (X === EN) document.documentElement.lang = 'en';
+  function say(title, text) { $('t').textContent = title; $('s').textContent = text || ''; }
+  function post(body) {
+    return fetch(API, { method: 'POST', body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+  }
+  function bad(text) { $('who').hidden = $('yes').hidden = true; $('home').textContent = X.back; say(X.bad, text); }
+  $('yes').textContent = X.yes; $('home').textContent = X.no;
+  if (refused || !state || !code) return bad(X.refused);
+  var account = '';
+  function ask() {
+    say('Google Calendar', X.wait);
+    post({ fn: 'info', state: state }).then(function (r) {
+      if (!r.ok) return bad(r.error);
+      account = String(r.data.account || '');
+      $('name').textContent = r.data.name; $('acc').textContent = 'coach.xnkcoach.id/' + account;
+      $('who').hidden = $('yes').hidden = false;
+      say(X.ask, X.sent); $('yes').onclick = finish;
+    }, function () { say(X.bad, X.net); $('yes').hidden = false; $('yes').onclick = ask; });
+  }
+  function finish() {
+    $('yes').disabled = true; say('Google Calendar', X.wait);
+    post({ fn: 'finish', state: state, code: code }).then(function (r) {
+      if (!r.ok) return bad(r.error);
+      $('yes').hidden = true;
+      $('home').textContent = X.back; if (/^[a-z0-9-]+$/.test(account)) $('home').href = '/' + account + '/?buka=jam';
+      say(X.ok, (r.data.out && r.data.busy ? X.both : r.data.out ? X.out : X.busy) + ' ' + X.close);
+    }, function () { $('yes').disabled = false; say(X.bad, X.net); });
+  }
+  ask();
+})();
+</script>
+</body>
+</html>

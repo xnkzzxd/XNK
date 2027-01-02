@@ -1503,7 +1503,7 @@ function sendBookingMingguDigest_(ctx) {
   if (!clients.length) { Logger.log('Booking Minggu: tidak ada klien yang bisa booking.'); return true; }
 
   var slots = _nearestFreeSlots_(_getSchedulesAll_(), now, BOOKING_MAX_SLOTS, _businessHours_(), BOOKING_LOOKAHEAD_DAYS,
-    { coaches: _activeCoaches_(), rules: _coachRules_(), timeOff: _coachTimeOff_(false) });
+    { coaches: _activeCoaches_(), rules: _coachRules_(), timeOff: _slotOff_() });
   if (!slots.length) { Logger.log('Booking Minggu: tidak ada slot kosong.'); return true; }
 
   var slotText = slots.map(function(s) { return '• ' + s.label; }).join('\n');

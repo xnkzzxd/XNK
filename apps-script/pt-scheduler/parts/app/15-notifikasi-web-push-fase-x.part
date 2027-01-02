@@ -414,6 +414,7 @@
         else if (w.what === 'lonceng' && window.nbOpen) window.nbOpen();
         else if (w.what === 'konsul') window.navigate('gizi-jadwal');
         else if (w.what === 'jadwal') window.navigate('calendar');
+        else if (w.what === 'jam' && window.gkGo) window.gkGo();   // Fase AY: sambungan Google Calendar putus
         else if (w.what === 'ulasan' && window.coachTab) { window.navigate('coaches'); window.coachTab('ulasan'); }
         else if (w.what === 'paket' && window.ppOpen && window.adminPlan) window.ppOpen();   // pengingat bayar paket
         else if (w.what === 'pilih' && window.pkOpen) { window.navigate('dashboard'); window.pkOpen(); }   // pilih klien yang tetap aktif

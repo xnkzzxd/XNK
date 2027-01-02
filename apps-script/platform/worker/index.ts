@@ -57,6 +57,7 @@ let filesStore: W = null;
 let booting: Promise<void> | null = null;
 // deno-lint-ignore no-explicit-any
 let live: any = null;
+let kal: W = null;   // Phase AY: Google Calendar
 const cold = { fetchMs: 0, evalMs: 0, at: '' };
 const seeded = new Set<string>();
 let noDemo = false;
@@ -106,7 +107,7 @@ async function boot() {
     url: Deno.env.get('SUPABASE_URL'),
     key: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),
   });
-  const hub = await vaultMany(['xnk_owner_email', 'xnk_hub_vapid_public', 'xnk_hub_vapid_private', 'xnk_no_demo']);
+  const hub = await vaultMany(['xnk_owner_email', 'xnk_hub_vapid_public', 'xnk_hub_vapid_private', 'xnk_no_demo', 'xnk_gcal_client_id', 'xnk_gcal_client_secret', 'xnk_gcal_enc_key', 'xnk_gcal_redirect']);
   noDemo = !!hub.xnk_no_demo;   // production (T-3132): no demo tenant is ever made on request
   const push = pushCfg = { subject: Deno.env.get('XNK_PUSH_SUBJECT') ?? 'https://xnk.web.id', hubPublic: hub.xnk_hub_vapid_public ?? '', hubPrivate: hub.xnk_hub_vapid_private ?? '', fcm: fcmAccount(),
     stats: (t: string, r: W) => W.usage.pushSeen(sql, t, r) };   // Fase AL Wave 5: delivery numbers for XNK HQ
@@ -135,7 +136,29 @@ async function boot() {
     // Who Apps Script ran as (Session.getEffectiveUser): a moved coach's prop XNK_OWNER_EMAIL; the platform owner's own
     // coach (XNK_OWNER_TENANT, default xnk) falls back to Vault xnk_owner_email. Without it no owner email had a recipient.
     effectiveUser: (t: string, p: Record<string, string>) => String(p.XNK_OWNER_EMAIL || '') || (t === OWNER_TENANT ? ownerMail : '') });
+  kal = kalMake(hub);
   Object.assign(cold, { fetchMs: Math.round(t1 - t0), evalMs: Math.round(performance.now() - t1), at: new Date().toISOString() });
+}
+
+// ── Google Calendar (Phase AY, adapters/kalender.js) ──
+// Off until the owner puts the Google project's keys in Vault (docs/kalender/README.md); then per account by GCAL_ENABLED.
+function kalMake(v: Record<string, string>) {
+  return W.kalender.createKalender({ sql, clientId: v.xnk_gcal_client_id, clientSecret: v.xnk_gcal_client_secret, encKey: v.xnk_gcal_enc_key,
+    redirect: v.xnk_gcal_redirect || 'https://coach.xnkcoach.id/kalender/',
+    events: (t: string, c: string) => engine.read(t, '_kalEvents_', [c]),
+    save: (t: string, c: string, list: number[][]) => engine.call(t, '_kalBusySave_', [c, list]),
+    lost: async (t: string, c: string) => { await engine.call(t, '_kalLost_', [c]); await engine.sendPush(t); },
+    later, log: (s: string) => console.error('xnk-gcal', s) });
+}
+/** POST .../xnk-engine/_gcal {fn: info|finish, state, code}: the page coach.xnkcoach.id/kalender/ after Google's own screen. */
+async function kalRoute(req: Request) {
+  if (req.method !== 'POST') return json({ ok: false, error: 'Permintaan tidak valid.' });
+  try { return json({ ok: true, data: await kal.back((await req.text()).slice(0, 4000)) }); }
+  catch (e) {
+    const x = e as Error & { say?: boolean };
+    if (!x?.say) { console.error('xnk-gcal', String(x?.message ?? e)); failed('gcal', ''); }
+    return json({ ok: false, error: x?.say ? x.message : 'Google belum menjawab. Buka Jam kerja & cuti, lalu ketuk Sambungkan lagi.' });
+  }
 }
 
 // ── XNK HQ (T-3177) ──
@@ -449,6 +472,8 @@ async function tickAllRoute(req: Request) {
       catch (e) { console.error('xnk-hq-tick', String((e as Error)?.message ?? e)); failed('hq-tick', 'hq'); }
     }
     await kontenTick();
+    try { const g = kal && await kal.tick(); if (g && g.links) console.log('xnk-gcal', JSON.stringify(g)); }   // Phase AY
+    catch (e) { console.error('xnk-gcal', String((e as Error)?.message ?? e)); failed('gcal-tick', ''); }
     count(0);
     return json({ ok: true, data: r });
   } catch (e) {
@@ -879,6 +904,7 @@ Deno.serve(async (req) => {
   if (parts[i + 1] === '_tick') return tickAllRoute(req);
   if (parts[i + 1] === '_signup') return signupRoute(req);
   if (parts[i + 1] === '_coaches') return coachesRoute();
+  if (parts[i + 1] === '_gcal') return kalRoute(req);   // Phase AY: back from Google
   if (parts[i + 1] === '_drill') return drillRoute(req);
   if (parts[i + 1] === '_backup') return backupRoute(req, '');
   if (parts[i + 1] === 'konten') return kontenRoute(req);   // T-3553: XNK Konten (not a coach)
@@ -904,7 +930,8 @@ Deno.serve(async (req) => {
     const body = await req.text();
     fnName = /^\s*\{\s*"fn"\s*:\s*"([A-Za-z0-9_]{1,32})"/.exec(body)?.[1] ?? '';
     const t1 = performance.now();
-    const r = (await hqBridge(tenant, body)) ?? await engine.handle(tenant, body);
+    const handle = async (t: string, b: string) => (await hqBridge(t, b)) ?? await engine.handle(t, b);
+    const r = (kal && await kal.bridge(handle, tenant, body)) || await handle(tenant, body);
     const t2 = performance.now();
     const signals = r.stats.live || [];   // T-3184: topic names never go into the x-xnk header
     delete r.stats.live;
@@ -912,6 +939,7 @@ Deno.serve(async (req) => {
     if (r.stats.push) {   // a push was queued: send it after the answer, not before
       later(engine.sendPush(tenant).catch((e: unknown) => console.error('xnk-push', tenant, String(e))));
     }
+    if (r.stats.kal && kal) later(kal.kick(tenant).catch((e: unknown) => console.error('xnk-gcal', tenant, String(e))));   // Phase AY
     count(r.text.length);
     used(tenant, fnName, r.text);
     watchClock();

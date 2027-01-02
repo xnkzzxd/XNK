@@ -7,7 +7,7 @@
 // Sebelum `enforceFrom` (masa peringatan 30 hari saat peluncuran) gerbang hanya memberi tahu, tidak menolak.
 
 var PLAN_FEATURES = ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto',
-  'telegramFull', 'templates', 'classes', 'coachShare', 'multiCoach', 'financeBasic'];
+  'telegramFull', 'templates', 'classes', 'coachShare', 'multiCoach', 'financeBasic', 'calendarSync'];
 
 // Isi paket = tabel "Bandingkan semua fitur" di xnk-library/tools/hub-harga.js
 // (tests/plan.test.js menjaga keduanya). clients/coaches: 0 = tanpa batas. mail:false = tanpa email ke coach (push saja).
@@ -17,12 +17,12 @@ var PLAN_TIERS = {
   free: { name: 'Free', clients: 3, coaches: 1, features: ['financeBasic'], mail: false },
   starter: { name: 'Starter', clients: 10, coaches: 1, features: ['financeBasic'] },
   pro30: { name: 'Pro 30', clients: 30, coaches: 1,
-    features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates', 'financeBasic'] },
+    features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates', 'financeBasic', 'calendarSync'] },
   pro: { name: 'Pro Unlimited', clients: 0, coaches: 1,
-    features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates', 'financeBasic'] },
+    features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates', 'financeBasic', 'calendarSync'] },
   studio: { name: 'Studio', clients: 0, coaches: 5,
     features: ['finance', 'nutrition', 'care', 'photos', 'report', 'share', 'content', 'programAuto', 'telegramFull', 'templates',
-      'classes', 'coachShare', 'multiCoach', 'financeBasic'] },
+      'classes', 'coachShare', 'multiCoach', 'financeBasic', 'calendarSync'] },
 };
 
 // Fungsi API milik tiap fitur. Fungsi yang tidak tercantum = inti (selalu jalan).
@@ -51,6 +51,7 @@ var PLAN_FN = {
   classes: ['createClassGroup', 'joinClassGroup'],
   coachShare: ['saveCoachShare'],
   multiCoach: ['setCoachPin'],
+  calendarSync: ['getCalendarSync', 'startCalendarSync', 'setCalendarSync', 'stopCalendarSync'],
 };
 
 // Pengingat WhatsApp (digest Telegram) yang tetap jalan di Starter; jenis lain butuh telegramFull.

@@ -274,3 +274,12 @@ test('T-3685: every coach has an install page for clients: own name, own app, no
   const own = A.buildDomains({})['coachvin.my.id'].files['pasang/index.html'];
   assert.ok(own.includes('Vinna-Android.apk') && own.includes('"home":"/klien/"'));
 });
+
+test('Phase AY: coach.xnkcoach.id/kalender/ is the address Google returns to; no coach may take it, and it loads nothing from outside', () => {
+  const r = A.build({}), h = r.coachFiles['kalender/index.html'];
+  assert.match(h, /functions\/v1\/xnk-engine\/_gcal"/);
+  assert.match(h, /name="referrer" content="no-referrer"/);
+  assert.doesNotMatch(h, /__[A-Z]+__|<script src|href="https?:/);
+  assert.equal(r.files['kalender/index.html'], undefined, 'not on the client site');
+  assert.ok(A.RESERVED.includes('kalender'));
+});

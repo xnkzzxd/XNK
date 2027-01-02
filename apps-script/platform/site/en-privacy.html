@@ -54,6 +54,7 @@ __DOC_CSS__
       <li><b>Coaches:</b> name, WhatsApp number, email, page address, place and city, panel PIN, photo and bio if added, plan and plan payments.</li>
       <li><b>Clients:</b> name, phone number, email if the coach adds it, schedule and bookings, package and sessions left, payments, training program and workout logs, body measurements and weight, progress photos (if the coach's plan uses them), health form and fitness test results, food log, reviews and ratings of the coach.</li>
       <li><b>Technical:</b> IP address at sign-up (to stop fake sign-ups), the time and number of requests to the server, and device notification subscriptions if you turn notifications on.</li>
+      <li id="google"><b>Google Calendar</b> (only if the coach connects it): the permission from Google, stored encrypted, and the start and end times when the coach's main calendar is busy. We <b>do not read titles, guests or any other event content</b>. To a separate calendar called "XNK" in the coach's Google account we send the session time, the client's name and the session number; no phone number, notes or health data.</li>
     </ul>
 
     <h2 id="p3">3. Why we use it and on what basis</h2>
@@ -61,6 +62,7 @@ __DOC_CSS__
       <li><b>Running the app</b> (login, schedule, booking, workout logs, progress, reports, reminders): to perform the contract with the coach, and for clients the coach's contract with them (GDPR Art. 6(1)(b)).</li>
       <li><b>Notifications you choose</b> (app notifications, and email to coaches on plans that use it): your consent, which you can withdraw in the app at any time (Art. 6(1)(a)).</li>
       <li><b>Your coach page on xnkcoach.id</b> (only what the coach chooses to show): the coach's contract with us.</li>
+      <li><b>Google Calendar, if the coach connects it</b>: to show sessions in the coach's calendar and close booking hours while the coach is busy, with the coach's consent (Art. 6(1)(a)). XNK Coach's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements: never for advertising, never sold, never used to train AI.</li>
       <li><b>Security</b> (stopping fake sign-ups, PIN guessing and abuse): our legitimate interest in keeping the service safe (Art. 6(1)(f)).</li>
     </ul>
     <p>We do not sell data, do not use it for advertising, and do not share it with anyone other than the providers in section 7.</p>
@@ -85,6 +87,7 @@ __DOC_CSS__
       <li><b>Cloudflare:</b> serves xnkcoach.id, coach.xnkcoach.id and app.xnkcoach.id, and the Turnstile security check on the sign-up page.</li>
       <li><b>Resend:</b> sends email (sign-up codes, notices to coaches).</li>
       <li><b>Browser notification services</b> (Google, Apple, Mozilla, Microsoft) and <b>Firebase Cloud Messaging</b> for the Android app: deliver the notifications you turn on. They are short and only contain a first name.</li>
+      <li><b>Google Calendar:</b> receives the sessions of a coach who connects their calendar.</li>
     </ul>
     <p>They process data only to provide that service to us, under written agreements.</p>
 
@@ -93,6 +96,7 @@ __DOC_CSS__
       <li>Data is kept while the coach account is active.</li>
       <li>Closed coach accounts: data is deleted 30 days after closing.</li>
       <li>A client who asks to delete their account: the data is deleted once the coach confirms, at the latest 30 days after the request. If the coach does not confirm, it is deleted by itself on day 30. That client's reviews and ratings are deleted too. The coach's money totals stay, without the client's name.</li>
+      <li>Google Calendar: busy times are replaced each time they are read. When the coach disconnects (Working hours &amp; breaks → Disconnect), the permission and the busy times are deleted from our server at once; the "XNK" calendar in Google is deleted too if the coach chooses that. The permission can also be withdrawn in the <a href="https://myaccount.google.com/connections" rel="noopener">Google account</a>.</li>
       <li>Unfinished sign-up forms: the code and answers stop working after 30 minutes, and the record is deleted after 2 days.</li>
     </ul>
 

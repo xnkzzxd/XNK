@@ -13,7 +13,7 @@ const path = require('path');
 const SITE = path.join(__dirname, '..', 'site');
 const ENGINE = 'https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine/';
 const TEST_SITEKEY = '1x00000000000000000000AA';   // Cloudflare's "always passes" test key (visible widget)
-const VERSI = '12 Desember 2026 (draf untuk disetujui pemilik)';
+const VERSI = '1 Januari 2027 (draf untuk disetujui pemilik)';
 const SITEKEY_RE = /^[0-9a-zA-Z_-]{10,64}$/;
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -65,7 +65,7 @@ function signupFiles(opts) {
 // Phase AM Wave 6 (T-3406): the English Terms, Privacy Policy (GDPR) and Data Processing Agreement, written in English
 // (not translated from the Indonesian pages). opts.support = the support email (Zan 24 Dec: Zan's own; it comes from the
 // build, repo variable XNK_SUPPORT_EMAIL, never from code), else the hub contact link.
-const VERSI_EN = '24 December 2026 (draft for the owner to approve)';
+const VERSI_EN = '1 January 2027 (draft for the owner to approve)';
 function legalEnFiles(opts) {
   const o = opts || {};
   const mail = String(o.support || '').trim();

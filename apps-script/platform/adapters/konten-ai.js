@@ -375,32 +375,11 @@ const STEP_NEED = {
 const STALE_MS = 20 * 3600 * 1000; // re-check keys about once a day
 const aiName = (p) => PROVIDERS[p]?.name || p;
 
-// ── crypto: AES-GCM with the function secret KONTEN_ENC_KEY (base64, 32 bytes) ──
-const b64 = (u8) => btoa(String.fromCharCode(...u8));
-const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-
-async function aesKey(secretB64) {
-  const raw = unb64(secretB64 || '');
-  if (raw.length !== 32) throw new AiError('AI belum disiapkan di server.');
-  return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
-}
-async function encrypt(text, secretB64) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aesKey(secretB64), new TextEncoder().encode(text)));
-  const out = new Uint8Array(12 + ct.length);
-  out.set(iv);
-  out.set(ct, 12);
-  return b64(out);
-}
-async function decrypt(enc, secretB64) {
-  const all = unb64(enc);
-  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, await aesKey(secretB64), all.slice(12));
-  return new TextDecoder().decode(pt);
-}
-async function sha256(text) {
-  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
-  return [...d].map((x) => x.toString(16).padStart(2, '0')).join('');
-}
+// ── crypto: AES-GCM with the function secret KONTEN_ENC_KEY (base64, 32 bytes; sandi.js) ──
+const { keyOk, sha256, ...sandi } = require('./sandi.js');
+const needKey = (k) => { if (!keyOk(k)) throw new AiError('AI belum disiapkan di server.'); };
+async function encrypt(text, k) { needKey(k); return sandi.encrypt(text, k); }
+async function decrypt(enc, k) { needKey(k); return sandi.decrypt(enc, k); }
 
 // ── pure rules ──────────────────────────────────────────────────────────────
 

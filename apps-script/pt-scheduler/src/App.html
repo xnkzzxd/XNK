@@ -3071,7 +3071,7 @@
       return true;
     } catch (e) { return false; }
   }
-  function clearAdminCache() { gzHub = null; _lsSet('xnk_admin_me', null); window.adminMe = null; _lsSet('xnk_admin_plan', null); window.adminPlan = null; window.adminPasskey = null; window.dashLayout = null; window.offlineClear(); window.aqForget(); window.clientInsight = {}; _lsSet(ADMIN_CACHE_KEY, null); _lsSet('xnk_settings_cache', null); if (window.clearClientCache) window.clearClientCache(); if (window.clearFinCache) window.clearFinCache(); if (window.clearCareCache) window.clearCareCache(); if (window.clearNutCache) window.clearNutCache(); if (window.wlForget) window.wlForget('admin'); if (window.pbForget) window.pbForget(); if (window.obForget) window.obForget('admin'); if (window.liveStop) window.liveStop(); if (window.planBandDraw) window.planBandDraw(); if (window.posterForget) window.posterForget(); }
+  function clearAdminCache() { gzHub = null; _lsSet('xnk_admin_me', null); window.adminMe = null; _lsSet('xnk_admin_plan', null); window.adminPlan = null; window.adminPasskey = null; window.adminGcal = null; window.gkForget(); window.dashLayout = null; window.offlineClear(); window.aqForget(); window.clientInsight = {}; _lsSet(ADMIN_CACHE_KEY, null); _lsSet('xnk_settings_cache', null); if (window.clearClientCache) window.clearClientCache(); if (window.clearFinCache) window.clearFinCache(); if (window.clearCareCache) window.clearCareCache(); if (window.clearNutCache) window.clearNutCache(); if (window.wlForget) window.wlForget('admin'); if (window.pbForget) window.pbForget(); if (window.obForget) window.obForget('admin'); if (window.liveStop) window.liveStop(); if (window.planBandDraw) window.planBandDraw(); if (window.posterForget) window.posterForget(); }
 
   // Bagian utama dimuat dulu; riwayat transaksi, PR, perpanjangan, pengaturan
   // dan omzet menyusul setelah layar tampil.
@@ -3169,6 +3169,7 @@
       if (b) window.setReadonly(b.readonly, 'admin');   // T-2251
       if (b && window.setMovePause) window.setMovePause(b.pause, 'admin');   // T-3133
       if (b) window.adminPasskey = b.passkey || null;   // T-3700: null = mati; {hosts, n}
+      if (b) { window.adminGcal = b.gcal || null; window.gkDraw(); }   // Fase AY: null = mati; {coachId}
       if (b && b.me) window.setAdminMe(b.me);           // Fase AE
       if (b) window.dietitians = Array.isArray(b.dietitians) ? b.dietitians : null;   // Fase AT: null = fitur dietisien mati
       if (b && 'dash' in b && !window.wqStale(snap)) window.dashLayout = b.dash;   // T-3830: susunan Dashboard
@@ -6441,10 +6442,11 @@
       const team = offCoaches();
       const pick = team.length > 1 ? '<select class="select" id="hours-who" aria-label="Coach" onchange="window.openHoursPage({ coachId: this.value })">' + team.map(c => '<option value="' + h(c.id) + '"' + (String(c.id) === String(a.coachId) ? ' selected' : '') + '>' + h(window.coachLabel(c.name)) + '</option>').join('') + '</select>' : '';
       const body = '<div class="stack" style="gap:16px">' + pick + '<div class="card-flat stack" style="gap:4px"><div class="row-between"><p class="eyebrow">Jam kerja</p><button type="button" class="btn btn-secondary btn-sm" id="hours-edit" onclick="window.openHoursEditor()">Ubah</button></div>' + sesiLine + rows + '</div>' +
-        '<div class="card-flat stack" style="gap:4px"><div class="row-between"><p class="eyebrow">Cuti</p><button type="button" class="btn btn-secondary btn-sm" id="hours-off-add" onclick="window.openTimeOffSheet()">' + icon('plus') + 'Tambah</button></div>' + off + '</div></div>';
+        '<div class="card-flat stack" style="gap:4px"><div class="row-between"><p class="eyebrow">Cuti</p><button type="button" class="btn btn-secondary btn-sm" id="hours-off-add" onclick="window.openTimeOffSheet()">' + icon('plus') + 'Tambah</button></div>' + off + '</div>' + window.gkSlotHtml(a.coachId) + '</div>';
       const was = ui.refreshing;
       if (calm) ui.refreshing = true;   // isi diperbarui di tempat, tanpa animasi panel lagi
       try { openDetail('hours', 'Jam kerja & cuti', '', body); } finally { ui.refreshing = was; }
+      window.gkLoad();   // Fase AY: Google Calendar
   }
 
   // Satu baris per hari, dropdown yang sama dengan Jam Operasional (jamBoxHtml, T-3507).
@@ -13989,6 +13991,7 @@
         else if (w.what === 'lonceng' && window.nbOpen) window.nbOpen();
         else if (w.what === 'konsul') window.navigate('gizi-jadwal');
         else if (w.what === 'jadwal') window.navigate('calendar');
+        else if (w.what === 'jam' && window.gkGo) window.gkGo();   // Fase AY: sambungan Google Calendar putus
         else if (w.what === 'ulasan' && window.coachTab) { window.navigate('coaches'); window.coachTab('ulasan'); }
         else if (w.what === 'paket' && window.ppOpen && window.adminPlan) window.ppOpen();   // pengingat bayar paket
         else if (w.what === 'pilih' && window.pkOpen) { window.navigate('dashboard'); window.pkOpen(); }   // pilih klien yang tetap aktif
@@ -17301,7 +17304,7 @@
   // dan lembar "Tersedia di Pro" dengan tombol WhatsApp ke pengelola XNK.
   const PLAN_LABEL = { finance: 'Keuangan lengkap', financeBasic: 'Keuangan dasar', nutrition: 'Gizi', care: 'Asesmen & catatan sesi', photos: 'Foto progres', report: 'Laporan PDF',
     share: 'Kartu bagikan', content: 'Info & tips', programAuto: 'Program otomatis', telegramFull: 'Semua pengingat WhatsApp', templates: 'Template program',
-    classes: 'Kelas grup', coachShare: 'Bagi hasil coach', multiCoach: 'Banyak coach' };
+    classes: 'Kelas grup', coachShare: 'Bagi hasil coach', multiCoach: 'Banyak coach', calendarSync: 'Google Calendar' };
   const PLAN_STUDIO = ['classes', 'coachShare', 'multiCoach'];
   const PLAN_FEATS = Object.keys(PLAN_LABEL);
   window.adminPlan = (function () { try { return JSON.parse(_lsGet('xnk_admin_plan') || 'null'); } catch (e) { return null; } })();
@@ -17351,7 +17354,7 @@
   window.planCardHtml = function () {
     const p = window.adminPlan;
     if (!p || window.isCoachRole()) return '';
-    const off = PLAN_FEATS.filter(function (f) { return (p.on || []).indexOf(f) === -1; });
+    const off = PLAN_FEATS.filter(function (f) { return (p.on || []).indexOf(f) === -1 && (f !== 'calendarSync' || window.adminGcal); });   // Fase AY: disebut hanya di akun yang sudah memakainya
     const cl = p.clients || {}, co = p.coaches || {};
     const today = tzDay();
     const warn = !p.enforced && p.enforceFrom && p.enforceFrom > today;
@@ -27563,5 +27566,97 @@ window.trDeep = function trDeep(v) {
       (l.length ? '<div class="gzu-col">' + sec('siap') + sec('tunggu') + '</div>' + sec('dibayar') : '<div class="gzh-0">' + icon('wallet') + '<b>Belum ada paket gizi</b></div>') + '</div>');
     paintIcons();
   }
+
+  // ── Fase AY: Google Calendar coach (docs/kalender/README.md) ────────────────────────────────────────────────────────────
+  // Satu kartu di Jam kerja & cuti, hanya di halaman coach yang login (atau "Ini saya" untuk pemilik). window.adminGcal dari
+  // getAdminBootstrap.gcal: null = mati, tidak ada yang digambar. Izin Google dibuka di browser luar: Google menolak login di
+  // dalam aplikasi. Keadaan sambungan hanya di memori, tidak pernah di localStorage.
+  const gk = { data: null, at: 0, err: '', wait: false };
+  const gkMine = id => !!(window.adminGcal && String(window.adminGcal.coachId) === String(id));
+  window.gkForget = function () { gk.data = null; gk.at = 0; gk.err = ''; gk.wait = false; };
+  window.gkSlotHtml = function (coachId) { return '<div class="card-flat stack gk' + (gkMine(coachId) ? '' : ' hide') + '" id="gk-card">' + (gkMine(coachId) ? gkHtml() : '') + '</div>'; };
+  function gkAgo(d) {
+    const t = Math.max(Date.parse(d.outAt) || 0, Date.parse(d.busyAt) || 0);
+    if (!t) return 'Menyinkronkan…';
+    const m = Math.floor((Date.now() - t) / 60000);
+    return m < 1 ? 'Baru saja disinkronkan' : m < 60 ? 'Disinkronkan ' + m + ' menit lalu' : m < 1440 ? 'Disinkronkan ' + Math.floor(m / 60) + ' jam lalu' : 'Terakhir disinkronkan ' + new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+  }
+  function gkHtml() {
+    const d = gk.data, locked = window.planLocked('calendarSync');
+    const head = (right, sub) => '<div class="row-between gk-head"><span class="gk-ic" aria-hidden="true">' + icon('calendar-sync') + '</span><div class="grow"><div class="lbl-help"><p class="li-title">Google Calendar</p>' + tipBtn('gk-tip', 'Google Calendar') + '</div>' +
+      (sub ? '<p class="li-sub" id="gk-sub">' + sub + '</p>' : '') + '</div>' + (right || '') + '</div>' +
+      tipText('gk-tip', 'Sesi Anda muncul di kalender terpisah, dengan nama klien dan nomor sesi. Dari kalender utama Anda hanya jam sibuk yang dibaca, bukan judul acaranya. Acara bertanda "Tersedia" di Google tidak menutup jam.<br><br>Mengubah acara di Google tidak mengubah sesi di sini.');
+    if (locked) return head('<button type="button" class="btn btn-outline btn-sm" id="gk-locked" onclick="window.planLockedOpen(\'calendarSync\')">' + icon('lock') + window.planNeed('calendarSync') + '</button>');
+    if (!d) return head('', gk.err ? '' : 'Memeriksa…') + (gk.err ? '<p class="form-error" role="alert">' + h(gk.err) + '</p><button type="button" class="btn btn-outline btn-block" onclick="window.gkLoad(true)">Coba lagi</button>' : '');
+    if (!d.ready) return head('', 'Belum siap dipakai');
+    const go = t => '<button type="button" class="btn btn-primary btn-sm" id="gk-go" onclick="window.gkConnect()">' + t + '</button>';
+    if (!d.linked) return head(go('Sambungkan'), 'Belum tersambung');
+    const off = '<button type="button" class="cp-link gk-off" id="gk-stop" onclick="window.gkStop()">Putuskan</button>';
+    if (d.lost) return head('', '<span class="txt-danger">Izin dicabut di Google</span>') + '<div class="row-between gk-sw">' + off + go('Sambungkan lagi') + '</div>';
+    const sw = (k, can, t) => '<div class="row-between gk-sw"><div class="grow"><p class="li-title">' + t + '</p>' + (can ? '' : '<p class="li-sub">Belum diizinkan di Google</p>') + '</div>' +
+      (can ? '<label class="toggle"><input type="checkbox" id="gk-' + k + '" aria-label="' + t + '"' + (d[k] ? ' checked' : '') + ' onchange="window.gkSet(\'' + k + '\', this)"><span></span></label>'
+        : '<button type="button" class="btn btn-outline btn-sm" onclick="window.gkConnect()">Izinkan</button>') + '</div>';
+    return head('', h(gkAgo(d))) + sw('out', d.canOut, 'Sesi masuk ke Google Calendar') + sw('busy', d.canBusy, 'Acara saya menutup jam booking') + off;
+  }
+  window.gkDraw = function () {
+    const el = $('gk-card');
+    if (!el || ui.detail !== 'hours') return;
+    const on = gkMine(hoursCoachId);
+    el.classList.toggle('hide', !on);
+    setHTML(el, on ? gkHtml() : '');
+    paintIcons();
+  };
+  function gkTake(d) { gk.data = d || null; gk.at = Date.now(); gk.err = ''; window.gkDraw(); }
+  window.gkLoad = function (force) {
+    if (ui.detail !== 'hours' || !gkMine(hoursCoachId) || window.planLocked('calendarSync')) return;
+    if (!force && gk.data && Date.now() - gk.at < 60000) return;
+    if (gk.err) { gk.err = ''; window.gkDraw(); }
+    adminCall('getCalendarSync').then(gkTake, function (e) { if (!gk.data) { gk.err = window.waitErr(e); window.gkDraw(); } });
+  };
+  // Kembali dari browser: coach baru saja memberi izin.
+  ['visibilitychange', 'focus', 'pageshow'].forEach(function (n) {
+    (n === 'visibilitychange' ? document : window).addEventListener(n, function () {
+      if (!gk.wait || document.hidden) return;
+      adminCall('getCalendarSync').then(function (d) {
+        if (!d.linked || d.lost) return;
+        gk.wait = false;
+        if (ui.sheetOn && !$('sheet-gk').classList.contains('hide')) window.closeModal();
+        gkTake(d); window.showToast('Google Calendar tersambung.');
+      }, function () {});
+    });
+  });
+  window.gkGo = function () { window.navigate('coaches'); window.openHoursPage(window.adminGcal ? { coachId: window.adminGcal.coachId } : {}); };
+
+  function gkSheet(title, html) { $('gk-title').textContent = title; setHTML('gk-body', html); paintIcons(); if (!ui.sheetOn) openSheet('sheet-gk'); }
+  window.gkConnect = function () {
+    const step = (ic, t) => '<div class="nb-row"><span class="nb-ic" aria-hidden="true">' + icon(ic) + '</span><span class="nb-txt grow"><span class="li-title">' + t + '</span></span></div>';
+    const body = btn => '<div class="nb-group">' + step('log-in', 'Masuk dengan akun Google Anda') + step('square-check', 'Centang kedua izin') + step('arrow-left', 'Kembali ke sini') + '</div>' + btn;
+    gkSheet('Google Calendar', body('<button type="button" class="btn btn-primary btn-block" disabled>Menyiapkan…</button>'));
+    adminCall('startCalendarSync').then(function (r) {
+      const u = String((r && r.url) || '');
+      if (!safeHttps(u) || !/^https:\/\/accounts\.google\.com\//.test(u)) throw new Error('Google Calendar belum siap di server.');
+      gkSheet('Google Calendar', body('<a class="btn btn-primary btn-block" id="gk-open" target="_blank" rel="noopener" href="' + h(u) + '" onclick="window.gkOpened()">Lanjut ke Google</a>'));
+    }).catch(function (e) { gkSheet('Google Calendar', body('<p class="form-error" role="alert">' + h(window.waitErr(e)) + '</p><button type="button" class="btn btn-outline btn-block" onclick="window.gkConnect()">Coba lagi</button>')); });
+  };
+  window.gkOpened = function () { gk.wait = true; };
+  window.gkSet = function (k, el) {
+    const was = Object.assign({}, gk.data), d = gk.data = Object.assign({}, gk.data);
+    d[k] = !!el.checked;
+    optimistic({ q: { mode: 'admin', fn: 'setCalendarSync', args: [{ out: d.out, busy: d.busy }] }, label: 'Google Calendar',
+      ok: k === 'out' ? (d.out ? 'Sesi dikirim ke Google.' : 'Sesi dihapus dari Google.') : (d.busy ? 'Jam sibuk ditutup untuk klien.' : 'Jam sibuk tidak dipakai lagi.'),
+      then: gkTake, undo: function () { gk.data = was; window.gkDraw(); } });
+  };
+  window.gkStop = function () {
+    gkSheet('Putuskan Google Calendar?', '<p class="li-sub">Sesi di sini tidak berubah.</p>' +
+      '<button type="button" class="btn btn-secondary btn-block" id="gk-keep" onclick="window.gkStopGo(false, this)">Putuskan, biarkan kalendernya</button>' +
+      (gk.data && gk.data.lost ? '' : '<button type="button" class="btn btn-danger btn-block" id="gk-wipe" onclick="window.gkStopGo(true, this)">Putuskan dan hapus kalendernya</button>'));
+  };
+  window.gkStopGo = function (wipe, btn) {
+    const done = busy(btn, 'Memutuskan…');
+    adminCall('stopCalendarSync', wipe).then(function (d) {
+      done(); window.closeModal(); gkTake(d);
+      window.showToast(d.wiped === false ? 'Terputus. Hapus sendiri kalendernya di Google.' : 'Google Calendar terputus.');
+    }, function (e) { done(); window.showToast(window.waitErr(e, 'Gagal: ')); });
+  };
 })();
 </script>

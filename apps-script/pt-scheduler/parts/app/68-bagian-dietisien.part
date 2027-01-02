@@ -101,5 +101,3 @@
       (l.length ? '<div class="gzu-col">' + sec('siap') + sec('tunggu') + '</div>' + sec('dibayar') : '<div class="gzh-0">' + icon('wallet') + '<b>Belum ada paket gizi</b></div>') + '</div>');
     paintIcons();
   }
-})();
-</script>

@@ -2732,6 +2732,7 @@ function getAdminBootstrap(token) {
     me: _adminMe_(),
     dietitians: _giziForAdmin_(), // Fase AT: null = fitur mati
     passkey: _passkeyInfo_(),     // T-3700: null = mati; {hosts, n}
+    gcal: _kalInfo_(),            // Fase AY: null = mati; {coachId} = kartu Google Calendar di Jam kerja & cuti
     renew: _renewToken_(token),   // login diperpanjang tiap kunjungan ('' = belum perlu)
     priceList: getPriceList(),
     businessHours: _businessHours_(),
@@ -6366,15 +6367,21 @@ function _coachTimeOff_(adminView) {
   return out;
 }
 
-/** Murni: apakah coach ini bisa melayani jam itu (jam kerja + cuti)? date 'YYYY-MM-DD' WIB, dow 0=Minggu. */
+/**
+ * Murni: apakah coach ini bisa melayani jam itu (jam kerja + cuti)? date 'YYYY-MM-DD' WIB, dow 0=Minggu.
+ * timeOff juga boleh berisi jam sibuk Google {coachId, a, b} (Kalender.gs): jam bulat yang tersentuh ikut tertutup.
+ */
 function _coachAvailableAt_(coachId, rules, timeOff, date, hour, dow) {
   const mine = (rules || []).filter(function(r) { return r.coachId === coachId; });
   if (mine.length) {
     const day = COACH_DAY_NAMES[dow];
     if (!mine.some(function(r) { return r.hari === day && hour >= r.startHour && hour < r.endHour; })) return false;
   }
+  let at = 0;
   return !(timeOff || []).some(function(o) {
-    return o.coachId === coachId && o.from <= date && date <= o.to && (o.hourFrom === null || (hour >= o.hourFrom && hour < o.hourTo));
+    if (o.coachId !== coachId) return false;
+    if (o.b) { at = at || _tzAt_(date, ('0' + hour).slice(-2) + ':00:00'); return o.a < at + 3600000 && o.b > at; }
+    return o.from <= date && date <= o.to && (o.hourFrom === null || (hour >= o.hourFrom && hour < o.hourTo));
   });
 }
 
@@ -6504,7 +6511,7 @@ function _openSlotsCached_(opts, now, all, refresh, ver, ahead) {
   }
   const out = _freeSlots_({
     businessHours: _businessHours_(), coaches: coaches, onlyCoach: only,
-    rules: _coachRules_(), timeOff: _coachTimeOff_(false), bookings: _slotBookings_(all), from: from, days: days, now: now
+    rules: _coachRules_(), timeOff: _slotOff_(), bookings: _slotBookings_(all), from: from, days: days, now: now
   });
   if (cache) {
     const ttl = Math.max(10, Math.min(300, Math.round(_numProp_('SLOTS_CACHE_SECONDS', SLOTS_CACHE_SECONDS))));
@@ -6537,7 +6544,7 @@ function getCoachStatus(coachId) {
   if (!self) return { state: 'tutup' };
   const now = new Date();
   const wib = _wibParts_(now);
-  const rules = _coachRules_(), timeOff = _coachTimeOff_(false);
+  const rules = _coachRules_(), timeOff = _slotOff_();
   const off = timeOff.find(function(o) { return o.coachId === self.id && o.from <= wib.date && wib.date <= o.to && o.hourFrom === null; });
   if (off) return { state: 'cuti', until: off.to };
   const nowMs = now.getTime();
@@ -6554,7 +6561,7 @@ function getCoachStatus(coachId) {
 function _availabilityAdapter_() {
   const now = new Date();
   const coaches = _activeCoaches_();
-  const rules = _coachRules_(), timeOff = _coachTimeOff_(false), bookings = _slotBookings_();
+  const rules = _coachRules_(), timeOff = _slotOff_(), bookings = _slotBookings_();
   const results = [];
   coaches.forEach(function(c) {
     if (!rules.some(function(r) { return r.coachId === c.id; })) return;   // tanpa aturan: perilaku lama = tidak ada baris
@@ -6594,7 +6601,7 @@ function _slotProblem_(start, end, excludeId, allowPast, joinClassKey, all, coac
   if (!allowPast && s.getTime() <= Date.now()) return { code: 'past', message: 'Jam ini sudah lewat.' };
   const bh = _businessHours_();
   const coaches = _activeCoaches_().map(_slotCoach_);
-  const rules = _coachRules_(), off = _coachTimeOff_(false);
+  const rules = _coachRules_(), off = _slotOff_();
   const bookings = (all || _getSchedulesAll_()).filter(function(x) {
     const st = String(x.status || '').toLowerCase();
     return st !== 'available' && st !== 'cancelled' && String(x.id) !== String(excludeId || '') && !(joinClassKey && _classKey_(x) === joinClassKey);
@@ -6625,6 +6632,8 @@ function _slotWarnings_(start, end, excludeId, coachId) {
   if (!p) return [];
   if (p.code === 'closed') return ['Di luar jam operasional.'];
   if (p.code === 'taken') return ['Jam ini sudah ada booking.'];
+  const a = new Date(start).getTime(), b = new Date(end).getTime(), one = _activeCoaches_();
+  if (_kalHit_(_kalBusy_(), String(coachId || '') || (one.length === 1 ? one[0].id : ''), a, b)) return ['Bertepatan dengan acara di Google Calendar.'];
   return [_coachTimeOff_(false).length ? 'Di luar jam kerja atau bertepatan dengan cuti.' : 'Di luar jam kerja.'];
 }
 
@@ -6717,7 +6726,7 @@ function _bookConflict_(code, message, req, all, ver, own, excludeId, avoid, coa
     const rest = all.filter(function(x) { return String(x.id) !== String(excludeId); });
     days = _freeSlots_({
       businessHours: _businessHours_(), coaches: _activeCoaches_().map(_slotCoach_), onlyCoach: coachId,
-      rules: _coachRules_(), timeOff: _coachTimeOff_(false), bookings: _slotBookings_(rest), from: _wibParts_(now).date, days: horizon, now: now
+      rules: _coachRules_(), timeOff: _slotOff_(), bookings: _slotBookings_(rest), from: _wibParts_(now).date, days: horizon, now: now
     });
   }
   return Object.assign({

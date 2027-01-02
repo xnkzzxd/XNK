@@ -4,7 +4,7 @@
   // dan lembar "Tersedia di Pro" dengan tombol WhatsApp ke pengelola XNK.
   const PLAN_LABEL = { finance: 'Keuangan lengkap', financeBasic: 'Keuangan dasar', nutrition: 'Gizi', care: 'Asesmen & catatan sesi', photos: 'Foto progres', report: 'Laporan PDF',
     share: 'Kartu bagikan', content: 'Info & tips', programAuto: 'Program otomatis', telegramFull: 'Semua pengingat WhatsApp', templates: 'Template program',
-    classes: 'Kelas grup', coachShare: 'Bagi hasil coach', multiCoach: 'Banyak coach' };
+    classes: 'Kelas grup', coachShare: 'Bagi hasil coach', multiCoach: 'Banyak coach', calendarSync: 'Google Calendar' };
   const PLAN_STUDIO = ['classes', 'coachShare', 'multiCoach'];
   const PLAN_FEATS = Object.keys(PLAN_LABEL);
   window.adminPlan = (function () { try { return JSON.parse(_lsGet('xnk_admin_plan') || 'null'); } catch (e) { return null; } })();
@@ -54,7 +54,7 @@
   window.planCardHtml = function () {
     const p = window.adminPlan;
     if (!p || window.isCoachRole()) return '';
-    const off = PLAN_FEATS.filter(function (f) { return (p.on || []).indexOf(f) === -1; });
+    const off = PLAN_FEATS.filter(function (f) { return (p.on || []).indexOf(f) === -1 && (f !== 'calendarSync' || window.adminGcal); });   // Fase AY: disebut hanya di akun yang sudah memakainya
     const cl = p.clients || {}, co = p.coaches || {};
     const today = tzDay();
     const warn = !p.enforced && p.enforceFrom && p.enforceFrom > today;

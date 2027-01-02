@@ -61,4 +61,3 @@ button.gzu-r:not(:disabled) { cursor: pointer; }
   .gzu > .gzh-top .gzu-b span { height: 96px; }
 }
 @media (hover: hover) { button.gzu-r:not(:disabled):hover { background: var(--surface-2); } }
-</style>

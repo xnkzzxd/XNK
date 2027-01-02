@@ -22,6 +22,7 @@ const ADMIN = [
   'saveDietitian', 'setDietitianActive', 'setMemberDietitian', 'addGiziPackage', 'updateGiziPackage', 'payDietitian', 'setDietitianCut', 'getDietitianPay', 'requestNutAssessment', 'saveNutAssessment', 'previewNutPlan', 'saveNutPlan', 'shareNutSlides', 'previewNutMenu', 'getNutMenuTemplates', 'saveNutMenuTemplate', 'getNutFoods', 'saveNutFood', 'replyNutSwap', 'saveNutCheckin', 'replyNutCheckin', 'saveDietitianHours', 'getConsultSlots', 'saveConsult', 'setConsultStatus',   // Fase AT
   'setAdminLanguage', 'setCoachCurrency', 'setCoachTimeZone', 'setCoachCountry', 'setCoachOnline',
   'getPasskeys', 'addPasskey', 'removePasskey',   // T-3700
+  'getCalendarSync', 'startCalendarSync', 'setCalendarSync', 'stopCalendarSync',   // Fase AY
   'checkAdminSession', 'changeAdminPin', 'getAdminBootstrap', 'getAdminExtras', 'getAdminMore', 'getClientBundle', 'getClientNutrition', 'saveClientNutrition', 'decideNutritionAdvice', 'getClientFoodLog',
   'getMembers', 'getMemberTransactionLog', 'getSchedules', 'exportMyData',
   'addCoach', 'updateCoach', 'deleteCoach', 'uploadCoachPhoto',
@@ -107,9 +108,11 @@ const WRITE = [
   'saveMyMeasurement', 'deleteMyMeasurement', 'deleteMyComposition', 'uploadMyProgressPhoto', 'deleteMyProgressPhoto', 'createClassGroup', 'joinClassGroup',
   'leaveClassGroup', 'saveMyProfileCard', 'requestMyHold', 'cancelMyHoldRequest', 'endMyHold', 'requestMyCoachChange', 'cancelMyCoachChange',
   'requestMyDeletion', 'cancelMyDeletion', 'requestMyDataFix', 'confirmMemberDeletion', 'closeDataRequest',   // T-3187
+  'startCalendarSync', 'setCalendarSync',   // Fase AY
   'requestPlanPay', 'cancelPlanPay',   // T-3176 (Langganan.gs lets them through in read-only mode: PLAN_PAY_FNS)
 ];
 const READ_OK = [
+  'getCalendarSync', 'stopCalendarSync',   // Fase AY: disconnecting Google must work in read-only mode too
   'getDietitianPay',
   'previewNutPlan', 'previewNutMenu', 'getNutMenuTemplates', 'getNutFoods', 'getMyPlanSwaps', 'getConsultSlots', 'getMyConsultSlots',   // Fase AT: menghitung tanpa menyimpan
   'getMySessionPicture',   // Fase AS

@@ -93,9 +93,13 @@ function _spanSeat_(o, coaches, known, books, c, a, b, noGap) {
   const step = _isStep_(c), gap = noGap ? 0 : (c.gap || 0) * 60000, free = !(o.rules || []).length && !(o.timeOff || []).length;
   const works = function(x) {
     if (!x.id || free) return true;
+    // Jam sibuk Google: coach dengan lama sesi sendiri memakai menit tepat, coach per jam jam bulat yang tersentuh.
+    const own = _isStep_(x);
+    if (own && _kalHit_(o.timeOff, x.id, a, b)) return false;
+    const off = own ? (o.timeOff || []).filter(function(q) { return !q.b; }) : o.timeOff;
     for (let t = _hourFloor_(a); t < b; t += 3600000) {
       const date = _tzDay_(t);
-      if (!_coachAvailableAt_(x.id, o.rules, o.timeOff, date, parseInt(_tzTime_(t), 10), _isoDow_(date))) return false;
+      if (!_coachAvailableAt_(x.id, o.rules, off, date, parseInt(_tzTime_(t), 10), _isoDow_(date))) return false;
     }
     return true;
   };

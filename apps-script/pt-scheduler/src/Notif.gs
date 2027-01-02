@@ -23,6 +23,7 @@ var NOTIF_TYPES = {
   'kesehatan':    { g: 'kesehatan' },
   'data':         { g: 'data' },
   'keamanan':     { g: 'keamanan', urgent: true },
+  'kalender':     { g: 'keamanan' },   // Fase AY: izin Google Calendar dicabut
   'aktivitas':    { g: 'aktivitas' },
   'cuti':         { g: 'cuti', push: false },
   'perpanjangan': { g: 'perpanjangan', push: false },

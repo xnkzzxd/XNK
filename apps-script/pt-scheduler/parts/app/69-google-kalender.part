@@ -1,0 +1,94 @@
+
+  // ── Fase AY: Google Calendar coach (docs/kalender/README.md) ────────────────────────────────────────────────────────────
+  // Satu kartu di Jam kerja & cuti, hanya di halaman coach yang login (atau "Ini saya" untuk pemilik). window.adminGcal dari
+  // getAdminBootstrap.gcal: null = mati, tidak ada yang digambar. Izin Google dibuka di browser luar: Google menolak login di
+  // dalam aplikasi. Keadaan sambungan hanya di memori, tidak pernah di localStorage.
+  const gk = { data: null, at: 0, err: '', wait: false };
+  const gkMine = id => !!(window.adminGcal && String(window.adminGcal.coachId) === String(id));
+  window.gkForget = function () { gk.data = null; gk.at = 0; gk.err = ''; gk.wait = false; };
+  window.gkSlotHtml = function (coachId) { return '<div class="card-flat stack gk' + (gkMine(coachId) ? '' : ' hide') + '" id="gk-card">' + (gkMine(coachId) ? gkHtml() : '') + '</div>'; };
+  function gkAgo(d) {
+    const t = Math.max(Date.parse(d.outAt) || 0, Date.parse(d.busyAt) || 0);
+    if (!t) return 'Menyinkronkan…';
+    const m = Math.floor((Date.now() - t) / 60000);
+    return m < 1 ? 'Baru saja disinkronkan' : m < 60 ? 'Disinkronkan ' + m + ' menit lalu' : m < 1440 ? 'Disinkronkan ' + Math.floor(m / 60) + ' jam lalu' : 'Terakhir disinkronkan ' + new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+  }
+  function gkHtml() {
+    const d = gk.data, locked = window.planLocked('calendarSync');
+    const head = (right, sub) => '<div class="row-between gk-head"><span class="gk-ic" aria-hidden="true">' + icon('calendar-sync') + '</span><div class="grow"><div class="lbl-help"><p class="li-title">Google Calendar</p>' + tipBtn('gk-tip', 'Google Calendar') + '</div>' +
+      (sub ? '<p class="li-sub" id="gk-sub">' + sub + '</p>' : '') + '</div>' + (right || '') + '</div>' +
+      tipText('gk-tip', 'Sesi Anda muncul di kalender terpisah, dengan nama klien dan nomor sesi. Dari kalender utama Anda hanya jam sibuk yang dibaca, bukan judul acaranya. Acara bertanda "Tersedia" di Google tidak menutup jam.<br><br>Mengubah acara di Google tidak mengubah sesi di sini.');
+    if (locked) return head('<button type="button" class="btn btn-outline btn-sm" id="gk-locked" onclick="window.planLockedOpen(\'calendarSync\')">' + icon('lock') + window.planNeed('calendarSync') + '</button>');
+    if (!d) return head('', gk.err ? '' : 'Memeriksa…') + (gk.err ? '<p class="form-error" role="alert">' + h(gk.err) + '</p><button type="button" class="btn btn-outline btn-block" onclick="window.gkLoad(true)">Coba lagi</button>' : '');
+    if (!d.ready) return head('', 'Belum siap dipakai');
+    const go = t => '<button type="button" class="btn btn-primary btn-sm" id="gk-go" onclick="window.gkConnect()">' + t + '</button>';
+    if (!d.linked) return head(go('Sambungkan'), 'Belum tersambung');
+    const off = '<button type="button" class="cp-link gk-off" id="gk-stop" onclick="window.gkStop()">Putuskan</button>';
+    if (d.lost) return head('', '<span class="txt-danger">Izin dicabut di Google</span>') + '<div class="row-between gk-sw">' + off + go('Sambungkan lagi') + '</div>';
+    const sw = (k, can, t) => '<div class="row-between gk-sw"><div class="grow"><p class="li-title">' + t + '</p>' + (can ? '' : '<p class="li-sub">Belum diizinkan di Google</p>') + '</div>' +
+      (can ? '<label class="toggle"><input type="checkbox" id="gk-' + k + '" aria-label="' + t + '"' + (d[k] ? ' checked' : '') + ' onchange="window.gkSet(\'' + k + '\', this)"><span></span></label>'
+        : '<button type="button" class="btn btn-outline btn-sm" onclick="window.gkConnect()">Izinkan</button>') + '</div>';
+    return head('', h(gkAgo(d))) + sw('out', d.canOut, 'Sesi masuk ke Google Calendar') + sw('busy', d.canBusy, 'Acara saya menutup jam booking') + off;
+  }
+  window.gkDraw = function () {
+    const el = $('gk-card');
+    if (!el || ui.detail !== 'hours') return;
+    const on = gkMine(hoursCoachId);
+    el.classList.toggle('hide', !on);
+    setHTML(el, on ? gkHtml() : '');
+    paintIcons();
+  };
+  function gkTake(d) { gk.data = d || null; gk.at = Date.now(); gk.err = ''; window.gkDraw(); }
+  window.gkLoad = function (force) {
+    if (ui.detail !== 'hours' || !gkMine(hoursCoachId) || window.planLocked('calendarSync')) return;
+    if (!force && gk.data && Date.now() - gk.at < 60000) return;
+    if (gk.err) { gk.err = ''; window.gkDraw(); }
+    adminCall('getCalendarSync').then(gkTake, function (e) { if (!gk.data) { gk.err = window.waitErr(e); window.gkDraw(); } });
+  };
+  // Kembali dari browser: coach baru saja memberi izin.
+  ['visibilitychange', 'focus', 'pageshow'].forEach(function (n) {
+    (n === 'visibilitychange' ? document : window).addEventListener(n, function () {
+      if (!gk.wait || document.hidden) return;
+      adminCall('getCalendarSync').then(function (d) {
+        if (!d.linked || d.lost) return;
+        gk.wait = false;
+        if (ui.sheetOn && !$('sheet-gk').classList.contains('hide')) window.closeModal();
+        gkTake(d); window.showToast('Google Calendar tersambung.');
+      }, function () {});
+    });
+  });
+  window.gkGo = function () { window.navigate('coaches'); window.openHoursPage(window.adminGcal ? { coachId: window.adminGcal.coachId } : {}); };
+
+  function gkSheet(title, html) { $('gk-title').textContent = title; setHTML('gk-body', html); paintIcons(); if (!ui.sheetOn) openSheet('sheet-gk'); }
+  window.gkConnect = function () {
+    const step = (ic, t) => '<div class="nb-row"><span class="nb-ic" aria-hidden="true">' + icon(ic) + '</span><span class="nb-txt grow"><span class="li-title">' + t + '</span></span></div>';
+    const body = btn => '<div class="nb-group">' + step('log-in', 'Masuk dengan akun Google Anda') + step('square-check', 'Centang kedua izin') + step('arrow-left', 'Kembali ke sini') + '</div>' + btn;
+    gkSheet('Google Calendar', body('<button type="button" class="btn btn-primary btn-block" disabled>Menyiapkan…</button>'));
+    adminCall('startCalendarSync').then(function (r) {
+      const u = String((r && r.url) || '');
+      if (!safeHttps(u) || !/^https:\/\/accounts\.google\.com\//.test(u)) throw new Error('Google Calendar belum siap di server.');
+      gkSheet('Google Calendar', body('<a class="btn btn-primary btn-block" id="gk-open" target="_blank" rel="noopener" href="' + h(u) + '" onclick="window.gkOpened()">Lanjut ke Google</a>'));
+    }).catch(function (e) { gkSheet('Google Calendar', body('<p class="form-error" role="alert">' + h(window.waitErr(e)) + '</p><button type="button" class="btn btn-outline btn-block" onclick="window.gkConnect()">Coba lagi</button>')); });
+  };
+  window.gkOpened = function () { gk.wait = true; };
+  window.gkSet = function (k, el) {
+    const was = Object.assign({}, gk.data), d = gk.data = Object.assign({}, gk.data);
+    d[k] = !!el.checked;
+    optimistic({ q: { mode: 'admin', fn: 'setCalendarSync', args: [{ out: d.out, busy: d.busy }] }, label: 'Google Calendar',
+      ok: k === 'out' ? (d.out ? 'Sesi dikirim ke Google.' : 'Sesi dihapus dari Google.') : (d.busy ? 'Jam sibuk ditutup untuk klien.' : 'Jam sibuk tidak dipakai lagi.'),
+      then: gkTake, undo: function () { gk.data = was; window.gkDraw(); } });
+  };
+  window.gkStop = function () {
+    gkSheet('Putuskan Google Calendar?', '<p class="li-sub">Sesi di sini tidak berubah.</p>' +
+      '<button type="button" class="btn btn-secondary btn-block" id="gk-keep" onclick="window.gkStopGo(false, this)">Putuskan, biarkan kalendernya</button>' +
+      (gk.data && gk.data.lost ? '' : '<button type="button" class="btn btn-danger btn-block" id="gk-wipe" onclick="window.gkStopGo(true, this)">Putuskan dan hapus kalendernya</button>'));
+  };
+  window.gkStopGo = function (wipe, btn) {
+    const done = busy(btn, 'Memutuskan…');
+    adminCall('stopCalendarSync', wipe).then(function (d) {
+      done(); window.closeModal(); gkTake(d);
+      window.showToast(d.wiped === false ? 'Terputus. Hapus sendiri kalendernya di Google.' : 'Google Calendar terputus.');
+    }, function (e) { done(); window.showToast(window.waitErr(e, 'Gagal: ')); });
+  };
+})();
+</script>

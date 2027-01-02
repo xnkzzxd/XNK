@@ -25,7 +25,7 @@ const ENGINE = 'https://fzxwcdlhxylzffmgfesu.supabase.co/functions/v1/xnk-engine
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/;
 const DOMAIN_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
 // Folders of the Worker itself and words kept for later pages: never a coach address.
-const RESERVED = ['app', 'api', 'admin', 'adminxnk', 'konten', 'klien', 'aplikasi', 'daftar', 'masuk', 'cari', 'kota', 'demo', 'fonts', 'assets', 'static', 'sw', 'www'];
+const RESERVED = ['app', 'api', 'admin', 'adminxnk', 'konten', 'klien', 'kalender', 'aplikasi', 'daftar', 'masuk', 'cari', 'kota', 'demo', 'fonts', 'assets', 'static', 'sw', 'www'];
 const ROOT_FILES = ['favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png',
   'apple-touch-icon-coach.png', 'icon-coach-192.png', 'icon-coach-512.png', 'icon-coach-maskable-512.png'];
 // Owner 2026-12-16: the coach panel and the client app must look different on the Home Screen. The panel installs as
@@ -155,6 +155,13 @@ function panelHead(html) {
     html = html.replace(a, b);
   }
   return html;
+}
+
+/** Phase AY: where Google sends a coach back after its permission screen (docs/kalender/README.md). */
+function kalenderPage(engine, theme) {
+  const page = fs.readFileSync(path.join(HERE, 'app', 'kalender.html'), 'utf8');
+  for (const k of ['__THEME__', '__ENGINE__']) if (page.split(k).length !== 2) throw new Error('build-app: app/kalender.html harus memuat ' + k + ' sekali.');
+  return page.replace('__THEME__', '/' + theme).replace('__ENGINE__', JSON.stringify(engine + '_gcal'));
 }
 
 /** One start page per site: 'klien' on app.xnkcoach.id, 'coach' on coach.xnkcoach.id (app/index.html). */
@@ -323,6 +330,7 @@ function build(opts) {
   for (const c of coaches) files[c.slug + '/pasang/index.html'] = installPage(c, { release: opts.release, url: 'https://app.xnkcoach.id/' + c.slug + '/pasang/', theme: '/' + theme, home: '/' + c.slug + '/klien/', last: c.slug });
   files['index.html'] = startPage('klien', coaches, theme);
   coachFiles['index.html'] = startPage('coach', coaches, theme);
+  coachFiles['kalender/index.html'] = kalenderPage(engine, theme);   // Phase AY
   // Unknown addresses go back to the start page (Cloudflare serves 404.html with status 404).
   // T-3173: a coach who just signed up opens /<slug>/?baru before the rebuild that adds them is live: wait here and open
   // the app as soon as it answers (checked every 15 s, at most 15 minutes).
