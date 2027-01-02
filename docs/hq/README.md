@@ -187,7 +187,7 @@ No rule of Bank Indonesia or DANA was found that allows or forbids this; Zan ask
 | T-4209 | Open a coach's panel, legal texts | T-4202 | Opus 5.6 | high |
 | T-4210 | Summary and chat builder, fixed rules | T-4200 | Opus 5.6 | medium |
 
-- [x] T-4200 · [x] T-4201 · [x] T-4202 · [x] T-4210 · [ ] T-4203 · [ ] T-4204 · [ ] T-4205 · [~] T-4206 (restart, DANA's terms) · [x] T-4207 · [x] T-4208 (built, not live) · [ ] T-4209
+- [x] T-4200 · [x] T-4201 · [x] T-4202 · [x] T-4210 · [ ] T-4203 · [ ] T-4204 · [ ] T-4205 · [~] T-4206 (restart, DANA's terms) · [x] T-4207 · [x] T-4208 (live 2027-01-02, switch off) · [ ] T-4209
 
 Releases, each live before the next starts:
 1. **Know what to do:** T-4200, T-4201, T-4202, T-4210. Needs a new engine pin and the xnkcoach site; no database change.
