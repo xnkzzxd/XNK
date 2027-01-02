@@ -51,9 +51,9 @@ else {
         if (q.get('grant_type') === 'authorization_code') {
           if (q.get('code') !== 'good') return res(400, { error: 'invalid_grant' });
           g.revoked = false; g.tokens['at' + ++g.n] = 1;
-          return res(200, { access_token: 'at' + g.n, refresh_token: 'RT', expires_in: 3599, scope: g.scope });
+          return res(200, { access_token: 'at' + g.n, refresh_token: '1--fake-refresh-key', expires_in: 3599, scope: g.scope });
         }
-        assert.equal(q.get('refresh_token'), 'RT');
+        assert.equal(q.get('refresh_token'), '1--fake-refresh-key');
         if (g.revoked) return res(400, { error: 'invalid_grant' });
         g.tokens['at' + ++g.n] = 1;
         return res(200, { access_token: 'at' + g.n, expires_in: 3599 });
@@ -133,8 +133,8 @@ else {
     assert.deepEqual(await s.back({ fn: 'finish', state, code: 'good' }), { done: true, out: true, busy: true });
     await assert.rejects(s.back({ fn: 'finish', state, code: 'good' }), /tidak berlaku/, 'used once');
     const l = await s.link();
-    assert.ok(!JSON.stringify(l).includes('RT'), 'never in the clear');
-    assert.equal(await Z.decrypt(l.token_enc, ENC), 'RT');
+    assert.ok(!JSON.stringify(l).includes('1--fake-refresh-key'), 'never in the clear');
+    assert.equal(await Z.decrypt(l.token_enc, ENC), '1--fake-refresh-key');
     assert.equal(s.G.events().length, 1);
     assert.match(s.G.titles()[0], /^Budi/);
     assert.doesNotMatch(JSON.stringify(s.G.events()), /0812|628/, 'no phone number');
