@@ -1,6 +1,6 @@
 # Phase AZ: XNK HQ that says what to do next (T-4200+)
 
-**Status: plan approved by Zan 2027-01-02. Release 1 built (T-4200, T-4201, T-4202, T-4210), waiting for Zan's yes on the screenshots; not live.** How HQ works today: [platform/HQ2.md](../platform/HQ2.md).
+**Status: plan approved by Zan 2027-01-02. Release 1 (T-4200, T-4201, T-4202, T-4210) live since 2027-01-02:** `xnk-engine` v88, commit `aaaf4be`, no database change. Way back: pin the engine to `516f0457527944c714abb91980515556a6118048` (v87) and revert the merge of PR 491. How HQ works today: [platform/HQ2.md](../platform/HQ2.md).
 
 Most coaches are on Free today, so this phase is about coaches who start and then pay, not about more income charts.
 This repository is public: no real coach, client or income numbers in these files.
@@ -194,7 +194,7 @@ Zan approves each change to the production database.
 
 ## What Zan does
 
-1. Look at the screenshots of release 1 and say yes, or change them.
+1. ~~Look at the screenshots of release 1~~ (yes, 2027-01-02).
 2. T-4206: about 15 minutes with the phone and four small payments (about Rp 1.000 each), plus one question to DANA: may the amount be filled into my own QRIS?
 3. Read the four tip texts and the legal texts before their switches go on.
 
