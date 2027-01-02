@@ -4,7 +4,10 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { stripTypeScriptTypes } = require('node:module');
+
+/** The few kinds of type notes this function has (Node 20 in CI cannot strip types itself); a new kind fails as a syntax error. */
+const strip = ts => ts.replace(/^async function hqBridge\([^)]*\)[^\n]*\{$/m, 'async function hqBridge(tenant, body) {')
+  .replace(/let q: \{[^}]*\} = /, 'let q = ').replace(/ as \{[^}]*\};/g, ';').replace(/ as (Error|Record<string, unknown>)/g, '').replace(/\((\w+): string\) =>/g, '($1) =>');
 
 function bridge(opt) {
   const src = fs.readFileSync(path.join(__dirname, '..', 'worker', 'index.ts'), 'utf8');
@@ -13,7 +16,7 @@ function bridge(opt) {
   const engine = { handle: async (t, b) => { const q = JSON.parse(b); seen.push(q); return { text: JSON.stringify(q.args[0] === 'tok' ? { ok: true, data: { on: false } } : { ok: false, auth: true }), stats: {} }; } };
   const pay = { order: async (slug, p) => { if (p.code === 'X') throw new Error('Kode promo tidak dikenal.'); return { id: 'o1', slug, tier: p.tier }; }, orderStatus: async (slug, id) => (id === 'o1' ? { id, slug, status: 'paid' } : null), orderAmount: async (slug, id) => (id === 'o1' ? 248963 : 0) };
   const hqGet = async () => ({ coach: { pay, quote: async () => ({ price: 249000, normal: 249000, months: 0 }), info: async () => ({ on: true }) } });
-  const fn = new Function('engine', 'hq2Live', 'hqGet', 'bannerMemo', stripTypeScriptTypes(ts) + '\nreturn hqBridge;')(engine, async () => !opt || opt.live !== false, hqGet, new Map());
+  const fn = new Function('engine', 'hq2Live', 'hqGet', 'bannerMemo', strip(ts) + '\nreturn hqBridge;')(engine, async () => !opt || opt.live !== false, hqGet, new Map());
   return { seen, ask: async (f, ...args) => JSON.parse((await fn('ani', JSON.stringify({ fn: f, args }))).text) };
 }
 
