@@ -4,7 +4,7 @@ A coach connects once. Their sessions appear in Google Calendar by themselves, a
 
 ## The owner's choices (2027-01-01)
 1. Both ways.
-2. Coaches first, the owner's own account before everyone else. **Clients do not get automatic sync in this phase**; they keep the "Tambah ke kalender" button.
+2. Coaches first. Started on the owner's own account; on 2027-01-02 the owner chose to publish at once and open it to every coach, before Google's review. **Clients do not get automatic sync in this phase**; they keep the "Tambah ke kalender" button.
 3. Busy in Google = clients cannot book. The coach still can, with a warning. Existing sessions are never cancelled.
 4. Event title = full name + session number ("Sari Dewi · sesi 5 dari 12"). Never a phone number, note or health data.
 5. Plan Pro 30 and up.
@@ -40,8 +40,8 @@ A coach connects once. Their sessions appear in Google Calendar by themselves, a
 | T-4100 | Busy hours in the slot engine | built |
 | T-4101 | Google adapter, tables, routes, return page | built, tested against a pretend Google |
 | T-4102 | Panel card, plan feature, privacy pages, docs | built; the owner looks at the screenshots |
-| T-4103 | Real Google: the owner's account for about a week | open |
-| T-4104 | Google's review, then every coach on Pro 30+ | open, after the owner's yes |
+| T-4103 | Real Google on the owner's account | live 2027-01-02 (engine v87); first connection still to be made |
+| T-4104 | Every coach on Pro 30+, new sign-ups included; Google's review | on once the owner has published the OAuth screen; the review is open |
 
 Not done on purpose until T-4104, because nobody can use it yet: the price table (`hub-harga.js`), feature pages, Bantuan and `konten-fakta.js`. XNK HQ already knows the feature.
 
