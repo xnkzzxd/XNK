@@ -1,5 +1,7 @@
 # XNK — project memory
 
+**Asking Zan something (Zan's rule, 2027-01-02, every session):** always ask with the question card (`AskUserQuestion`) and give options to tap, never as a question in plain text. This includes asking for a yes to merge or go live.
+
 The full agent guide is docs/Agent.md, imported below. Plans for the current upgrade:
 docs/PRD.md (what), docs/Design.md (how), docs/Task.md (task list, T-100+).
 Phase index with status and folders: docs/README.md. Status key: built · planned (plan written, not built) · pending (owner paused) · redo (plan being rewritten in another session).
