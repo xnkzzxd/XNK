@@ -125,7 +125,11 @@ Safety:
 - Sistem shows when the phone last reported in; after 24 hours of silence Zan gets an alert and coaches see the proof photo first.
 
 **T-4206 comes first, on Zan's phone, with real small payments.** It answers what nobody can know from a desk:
-- DANA's notification shows the amount (Zan, 2027-01-02). Still open: is it before or after the fee?
+- **Two real payments, 2027-01-02:** Rp 1.037 and Rp 1.038 each came with their own exact amount (so nothing is taken off at this size). One was there
+  at once, one a little later; the amount stands first, the text after it. Matching by exact amount works; a late notification is no problem.
+- Test app `android-dana-test/` ("Tes DANA XNK", sent to Zan as an APK): lists DANA's notifications with amount, delay and screen on/off, and makes a
+  report Zan can read before sending. It has no internet permission, is not in `android/apps.json` and is never released; delete the folder when T-4208 is built.
+  Tests: `ANDROID_HOME=… gradle testDebugUnitTest` in that folder.
 - Does it arrive with the screen off, after a restart, and after a night?
 - Apps installed outside a store need an extra step for this permission on Android 13 and newer ("Allow restricted settings"). Does it work on this phone?
 - Does a QR with the amount filled in work from DANA, BRImo, GoPay and BCA?
@@ -174,7 +178,7 @@ No rule of Bank Indonesia or DANA was found that allows or forbids this; Zan ask
 | T-4209 | Open a coach's panel, legal texts | T-4202 | Opus 5.6 | high |
 | T-4210 | Summary and chat builder, fixed rules | T-4200 | Opus 5.6 | medium |
 
-- [x] T-4200 · [x] T-4201 · [x] T-4202 · [x] T-4210 · [ ] T-4203 · [ ] T-4204 · [ ] T-4205 · [ ] T-4206 · [ ] T-4207 · [ ] T-4208 · [ ] T-4209
+- [x] T-4200 · [x] T-4201 · [x] T-4202 · [x] T-4210 · [ ] T-4203 · [ ] T-4204 · [ ] T-4205 · [~] T-4206 · [ ] T-4207 · [ ] T-4208 · [ ] T-4209
 
 Releases, each live before the next starts:
 1. **Know what to do:** T-4200, T-4201, T-4202, T-4210. Needs a new engine pin and the xnkcoach site; no database change.

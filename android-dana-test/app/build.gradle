@@ -1,0 +1,25 @@
+plugins { id 'com.android.application' }
+
+// T-4206: a small test app, only for the owner's phone. It answers one question: can an app see DANA's payment
+// notification in time? No internet permission, so nothing can leave the phone. Not in android/apps.json, never released.
+android {
+    namespace 'id.xnkcoach.tesdana'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'id.xnkcoach.tesdana'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    testOptions { unitTests {
+        includeAndroidResources = true
+        // ROBO_JARS = folder with the android-all jar, when Maven Central cannot be reached by the test itself.
+        all { if (System.getenv('ROBO_JARS')) { systemProperty 'robolectric.offline', 'true'; systemProperty 'robolectric.dependency.dir', System.getenv('ROBO_JARS') } }
+    } }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.13'
+}
