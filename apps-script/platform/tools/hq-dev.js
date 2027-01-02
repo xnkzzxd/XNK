@@ -38,7 +38,7 @@ async function seed(sql, legacy, now) {
     ['claudia', 'Claudia', 'claudia@contoh.id', 34, 6, 1, 'signup'],
     ['vinna', 'Vinna', 'vinna@contoh.id', 30, 19, 0, ''],
     ['sari', 'Sari Fit Studio', 'sari@contoh.id', 22, 27, 2, 'signup'],
-    ['andi', 'Andi', 'andi@contoh.id', 5, 2, 2, 'signup'],
+    ['andi', 'Andi', 'andi@contoh.id', 12, 2, 2, 'signup'],
     ['rina', 'Rina', 'rina@contoh.id', 2, 3, 0, 'signup'],
     ['dimas', 'Dimas', 'dimas@contoh.id', 4, 0, 0, 'signup'],
   ];
@@ -120,6 +120,14 @@ async function seedHealth(sql, now, sick) {
   await U.setState(sql, 'push:xnk', { days: { [wib(now)]: [38, 1, 0], [wib(now, -2)]: [51, 0, 1] } });
   await U.setState(sql, 'push:vinna', { days: { [wib(now, -1)]: [12, 0, 0] } });
 }
+// T-4200: clients (dates only matter) and completed sessions, so every kind of line in "Hari ini" can show.
+async function seedSteps(sql, now) {
+  const dmy = d => wib(now, -d).split('-').reverse().map(Number).join('/');
+  for (const [slug, clients, days] of [['rina', [2, 2, 1], [1, 1, 1, 0]], ['andi', [12, 9], []], ['claudia', [30, 25, 20, 15, 12, 9], [30, 26, 20, 18, 12]], ['sari', [20, 18, 15], [1, 2, 3, 4, 9, 10]]]) {
+    for (const [i, d] of clients.entries()) await sql`insert into sheet_rows (tenant_id, sheet, row_no, cells) values (${slug}, 'MemberData', ${i + 2}, ${sql.json(['k' + i, '', '', '', dmy(d)])})`;
+    for (const [i, d] of days.entries()) await sql`insert into sheet_rows (tenant_id, sheet, row_no, cells) values (${slug}, 'Schedules', ${i + 2}, ${sql.json(['j' + i, 'k0', '', '', new Date(now - d * DAY - 3600e3).toISOString(), '', '', 'completed'])})`;
+  }
+}
 const HEAD = 'b7e41c9d0a2f4e6b8c1d3f5a7b9c0d2e4f6a8b1c';
 const fakeVersions = async (url) => {
   const j = String(url).includes('api.github.com') ? { ahead_by: 2, files: [{ filename: 'apps-script/platform/adapters/usage.js' }], commits: [{ sha: HEAD }] }
@@ -160,6 +168,7 @@ async function main() {
   const legacy = createHq({ sql, pure: P, fetch, mail, ownerEmail: 'pemilik@xnkcoach.id', rules: R });
   await seed(sql, legacy, Date.now());
   await seedHealth(sql, Date.now(), process.env.HQ_DEV_SICK === '1');
+  await seedSteps(sql, Date.now());
   const health = createHealth({ sql, usage: U, mail, ownerEmail: 'pemilik@xnkcoach.id', fetch: fakeVersions, engineSha: '01bb33d783da845d39d65d0a0df35d7a7a8942d0', repo: 'xnkzzxd/XNK',
     sites: [{ key: 'klien', url: 'https://app.example/version.json' }, { key: 'coach', url: 'https://coach.example/version.json' }], androidUrl: 'https://example/app-latest/version.json' });
   const hq2 = createHq2({ sql, pure: P, legacy, mail, health,

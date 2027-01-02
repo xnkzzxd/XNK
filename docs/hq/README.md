@@ -1,6 +1,6 @@
 # Phase AZ: XNK HQ that says what to do next (T-4200+)
 
-**Status: planned 2027-01-02. Nothing is built until Zan says yes.** How HQ works today: [platform/HQ2.md](../platform/HQ2.md).
+**Status: plan approved by Zan 2027-01-02. Release 1 built (T-4200, T-4201, T-4202, T-4210), waiting for Zan's yes on the screenshots; not live.** How HQ works today: [platform/HQ2.md](../platform/HQ2.md).
 
 Most coaches are on Free today, so this phase is about coaches who start and then pay, not about more income charts.
 This repository is public: no real coach, client or income numbers in these files.
@@ -21,7 +21,7 @@ This repository is public: no real coach, client or income numbers in these file
 | Z10 | Push to Zan: payment or proof, new coach, ready to pay. No morning summary. |
 | Z11 | A coach who stops paying is asked why, one tap. No automatic offer. |
 | Z12 | Open a coach's panel, view only. The coach is told and it is recorded. |
-| Z13 | AI for the chat text and a weekly review. **Open:** for the key, Zan picked "no AI", so this is last and waits for an answer. |
+| Z13 | **No AI.** The summary and the chat builder follow fixed rules. |
 
 Not in this phase: a helper login, a payment company (Midtrans, Xendit), BOQris (not found, never checked), health scores, cohort charts.
 
@@ -59,13 +59,14 @@ Not in this phase: a helper login, a payment company (Midtrans, Xendit), BOQris 
   Left out: Zan's own account, coaches who left. Free of charge (Komplimen, free access) is not "Bayar".
 - Capacity, latest payments and promo codes leave the phone's first screen; they stay in Sistem and Uang. The PC keeps them in the side columns.
 
-Server: table `hq_steps (slug, step, at)` keeps the day a step was first reached (`klien1`, `sesi1`, `mulai`, `bayar`). One SQL query over all
-coaches fills it in the daily tick and, for changed coaches, when HQ opens. **Only counts leave the query, never a client name or ID**
-(same rule and test as T-3673). Existing coaches are filled in once, without alerts.
+Server (changed while building: **no new table**, so nothing to change in the production database): `snapshot` in `adapters/hq2.js` counts
+clients and completed sessions from the coach's own sheets each time, with the day the 3rd client and 3rd session came. **Only counts and days
+leave the query, never a client name or ID** (tested). `nexts` picks one line per coach in the order of `NEXT`; "Nanti" is kept in
+`hq_settings` `LATER` and hides that reason and everything less important. The alert "ready to pay" (T-4203) keeps its own list of who was already told.
 
 ## 2. Coach page (T-4202)
 
-- Top card: name, plan, due day, the path with the current step, then **Chat · Paket · Lihat** (Lihat = section 6; hidden until that is built).
+- Top card: name, plan, due day, the path with the current step, then **Chat · Paket** (**Lihat** joins with section 6).
 - "Langkah berikutnya": the same sentence and button as on the first screen.
 - One line of numbers: clients, sessions, last active.
 - Closed rows with a count: Catatan, Pemakaian, Pembayaran, Undangan, Riwayat, **Lainnya**. Each opens in place and remembers nothing.
@@ -73,7 +74,7 @@ coaches fills it in the daily tick and, for changed coaches, when HQ opens. **On
 - **Lainnya**: hide from search, account active, reset PIN, change details, close account (still red, still typed to confirm).
 - PC: left column = the above, right column = notes and usage already open.
 
-Goal: chat, change plan and free access in at most 2 taps from the first screen, counted in `hq-check.js`.
+Chat is 1 tap from a line in "Hari ini"; change plan and free access are 2 (**⋯**, then the row), checked in `hq-check.js`. From the coach page they are 2 taps (**Paket**, then the row).
 
 ## 3. Alerts on Zan's phone (T-4203)
 
@@ -124,7 +125,7 @@ Safety:
 - Sistem shows when the phone last reported in; after 24 hours of silence Zan gets an alert and coaches see the proof photo first.
 
 **T-4206 comes first, on Zan's phone, with real small payments.** It answers what nobody can know from a desk:
-- Does DANA show a notification for QR payments, with the exact amount, and before or after its fee?
+- DANA's notification shows the amount (Zan, 2027-01-02). Still open: is it before or after the fee?
 - Does it arrive with the screen off, after a restart, and after a night?
 - Apps installed outside a store need an extra step for this permission on Android 13 and newer ("Allow restricted settings"). Does it work on this phone?
 - Does a QR with the amount filled in work from DANA, BRImo, GoPay and BCA?
@@ -144,12 +145,18 @@ Android's developer verification (Indonesia, since 30 September 2026) may also t
 - Before it goes live: Terms, Privacy Policy and the English DPA say that XNK may look, view only, to help. Under the DPA, XNK acts only on the
   coach's instruction, so coaches who signed the **English** terms tap **Izinkan** first. Zan approves the texts.
 
-## 7. AI (T-4210, waits for Z13)
+QR facts (2027-01-02): Zan's QR is a normal static QRIS (`01` = `11`, no amount, checksum right, merchant class UMI). HQ makes a **dynamic** copy per
+payment: `01` = `12`, amount in tag `54`, new CRC16 in `63`. Same method as [verssache/qris-dinamis](https://github.com/verssache/qris-dinamis) (MIT).
+No rule of Bank Indonesia or DANA was found that allows or forbids this; Zan asks DANA. BOQris is not needed. The QR itself never goes into this repository.
 
-- **Tulis dengan AI** in the chat sheet: a text for this coach from step, days, plan and counts. Zan reads, changes and sends it.
-- **Ulasan minggu ini**, Monday: what changed, who first, one suggestion.
-- No client data, phone number, email or private note goes to the AI. The coach's name is filled in afterwards.
-- HQ and Content Manager stay apart: if Zan wants the same key, HQ gets a narrow "write a text" call, never the Content Manager's login or the key.
+## 7. Summary and chat builder, no AI (T-4210)
+
+- **Chat builder:** the chat sheet starts with the template that fits the coach's line; **Tambah kalimat** switches sentences on and off (`CHAT_BITS`: use
+  in numbers, features not tried, next plan with its price, discount, invite link, guide, phone call). A sentence shows only when the coach has every value
+  in it. It goes in above the last line; typed text stays. Zan reads and sends it in WhatsApp.
+- **Ringkasan** on the coach page: three numbers and up to three short sentences (`coachSummary`).
+- **Ringkasan 7 hari** on the first screen: sessions, new, started, paid, stopped opening the panel, and who first (`weekReview`).
+- Two new templates: Siap bayar, Belum ada sesi.
 
 ## Tasks
 
@@ -165,16 +172,15 @@ Android's developer verification (Indonesia, since 30 September 2026) may also t
 | T-4207 | Payment orders, QR with amount, matching, undo | T-4206 | Opus 5.6 | high |
 | T-4208 | DANA reader in the HQ app, phone status | T-4206, T-4207 | Opus 5.6 | high |
 | T-4209 | Open a coach's panel, legal texts | T-4202 | Opus 5.6 | high |
-| T-4210 | AI chat text and weekly review | Z13, T-4201 | Opus 5.6 | medium |
+| T-4210 | Summary and chat builder, fixed rules | T-4200 | Opus 5.6 | medium |
 
-- [ ] T-4200 · [ ] T-4201 · [ ] T-4202 · [ ] T-4203 · [ ] T-4204 · [ ] T-4205 · [ ] T-4206 · [ ] T-4207 · [ ] T-4208 · [ ] T-4209 · [ ] T-4210
+- [x] T-4200 · [x] T-4201 · [x] T-4202 · [x] T-4210 · [ ] T-4203 · [ ] T-4204 · [ ] T-4205 · [ ] T-4206 · [ ] T-4207 · [ ] T-4208 · [ ] T-4209
 
 Releases, each live before the next starts:
-1. **Know what to do:** T-4200, T-4201, T-4202.
+1. **Know what to do:** T-4200, T-4201, T-4202, T-4210. Needs a new engine pin and the xnkcoach site; no database change.
 2. **Hear it in time:** T-4203, T-4204, T-4205.
 3. **Get paid by itself:** T-4206, then T-4207 and T-4208. The test T-4206 can run beside release 1.
 4. **Help on the spot:** T-4209.
-5. **AI:** T-4210, if Zan wants it.
 
 Every release: screenshots of phone and PC (`hq-check.js`, light and dark) to Zan before it goes live, a new engine pin
 ([apps/Release.md](../apps/Release.md)), new tables with row level security and no rights for `anon` / `authenticated`, additive SQL only.
@@ -188,10 +194,9 @@ Zan approves each change to the production database.
 
 ## What Zan does
 
-1. Say yes to this plan, or change it.
-2. Answer Z13: AI or not, and with which key.
-3. T-4206: about 15 minutes with the phone and four small payments (Rp 1.000 each), plus DANA's terms.
-4. Read the four tip texts and the legal texts before their switches go on.
+1. Look at the screenshots of release 1 and say yes, or change them.
+2. T-4206: about 15 minutes with the phone and four small payments (about Rp 1.000 each), plus one question to DANA: may the amount be filled into my own QRIS?
+3. Read the four tip texts and the legal texts before their switches go on.
 
 ## Start prompt (one new thread per task)
 

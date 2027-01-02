@@ -101,7 +101,7 @@ Nothing is deployed in wave 3.
 
 ## Kesehatan (T-3552)
 
-Sistem → **Kesehatan** (also first in Beranda "Perlu tindakan" when something is wrong). Code: `adapters/health.js`;
+Sistem → **Kesehatan** (also first in Beranda "Hari ini" when something is wrong). Code: `adapters/health.js`;
 calls `hqHealth(token)` (one call for the whole page) and `hqHealthAlert(token, on)`, both owner only. Numbers, coach
 names and function names only.
 
@@ -129,9 +129,9 @@ Local: `HQ_DEV_SICK=1` seeds a problem state for `tools/hq-dev.js`.
 Zan, 25 Dec 2026: contact coaches from HQ with chat templates. HQ only fills the text and opens a `wa.me` link in a new
 tab; **the owner sends it in WhatsApp**. No WhatsApp API or gateway, nothing is sent by the server.
 
-- Where: **Chat** on the coach page, a chat button beside each "Perlu tindakan" row (matching template picked), and
+- Where: **Chat** on the coach page, a chat button beside each "Hari ini" row (matching template picked), and
   **＋ → Chat banyak coach** (template, group, then one tap per coach, because WhatsApp opens one chat at a time).
-- Templates: seven built in (`CHAT_TPL` in `adapters/hq2.js`), changed or added in Sistem → Template chat
+- Templates: nine built in (`CHAT_TPL` in `adapters/hq2.js`), changed or added in Sistem → Template chat
   (`hq_chat_templates`; deleting a changed built-in one brings its first text back). Tone: "Coach" + "saya", friendly.
 - Placeholders: `CHAT_FIELDS`. The page fills them per coach (`fillTpl`); a line with a value the coach does not have is
   left out, and a text that still has `{…}` cannot be opened. The date in "Trial atau gratis habis" is never a bill date.
@@ -150,7 +150,7 @@ Going live, in this order: the bottom part of `hq.sql` on xnk-prod, the engine (
 ## Follow-up (T-3671)
 
 Private notes per coach (`hq_notes`; functions `hqNoteSave(token, slug, {id, text, follow})`, `hqNoteDone`, `hqNoteDelete`),
-card **Catatan** on the coach page. The coach never sees them. "Perlu tindakan" gets three more rows (`followUps` in
+card **Catatan** on the coach page. The coach never sees them. "Hari ini" gets three more rows (now part of `nexts`, [hq/](../hq/README.md), in
 `hq2.js`, numbers in `FOLLOW`, Zan 25 Dec 2026):
 
 | Row | When |
