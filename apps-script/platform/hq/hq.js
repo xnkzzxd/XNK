@@ -17,7 +17,7 @@
   var METHOD = { transfer: 'Transfer', qris: 'QRIS', tunai: 'Tunai' };
   var KIND = { langganan: 'Langganan', setup: 'Biaya setup', lifetime: 'Lifetime', putus: 'Sekali bayar' };
 
-  var S = { tab: 'home', coach: '', page: '', seg: 'wait', q: '', filter: 'all', sort: 'new', home: null, coaches: null, chat: [], detail: {}, money: null, sys: null, health: null, err: {} };
+  var S = { tab: 'home', coach: '', page: '', seg: 'wait', q: '', filter: 'all', sort: 'new', home: null, coaches: null, chat: [], bits: [], sel: '', open: {}, detail: {}, money: null, sys: null, health: null, err: {} };
 
   // ── Small helpers ──────────────────────────────────────────────────────────────────────────────────────────────
   function $(id) { return document.getElementById(id); }
@@ -107,6 +107,7 @@
     phones: 'M2 5h14v4M2 5v11h9M1 19h10M14 11h8v11h-8zM17 19h2',
     logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9', userPlus: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6M16 11h6',
     link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7', history: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2',
+    more: 'M5 12h.01M12 12h.01M19 12h.01', down: 'M6 9l6 6 6-6',
     chat: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z', check: 'M20 6L9 17l-5-5',
     note: 'M4 4h16v11l-5 5H4zM20 15h-5v5M8 9h8M8 13h4', moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
     pulse: 'M22 12h-4l-3 9L9 3l-3 9H2',
@@ -142,7 +143,7 @@
     if (inflight[what]) return inflight[what];
     var p;
     if (what === 'home') p = call('hqHome').then(function (d) { S.home = d; });
-    else if (what === 'coaches') p = call('hqCoaches').then(function (d) { S.coaches = d.coaches || []; S.chat = d.chat || []; });
+    else if (what === 'coaches') p = call('hqCoaches').then(function (d) { S.coaches = d.coaches || []; S.chat = d.chat || []; S.bits = d.bits || []; });
     else if (what === 'money') p = call('hqMoney').then(function (d) { S.money = d; });
     else if (what === 'sys') p = call('hqSystem').then(function (d) { S.sys = d; });
     else if (what === 'health') p = call('hqHealth').then(function (d) { S.health = d; });
@@ -187,27 +188,49 @@
 
   // ── Beranda ────────────────────────────────────────────────────────────────────────────────────────────────────
   function moneyHero(h) {
-    var m = h.money, c = h.counts, mi = Number(String(m.month).slice(5, 7)) - 1;
-    return '<div class="hero">' + RING + '<div class="lbl">Masuk ' + esc(BULAN[mi] || '') + '</div><div class="big amount num">' + esc(rpShort(m.in)) + '</div>' +
-      (m.waitingN ? '<div class="soft" style="margin-top:6px">+' + esc(m.waiting ? rpShort(m.waiting) : usd(m.usd && m.usd.waiting)) + ' menunggu konfirmasi</div>' : '<div class="soft" style="margin-top:6px">Bulan lalu ' + esc(rpShort(m.lastMonth)) + '</div>') + usdLine(m) +
-      '<div class="stats" style="--n:4">' + [['Bayar', c.bayar], ['Trial', c.trial], ['Free', c.free], ['Gratis', c.gratis]].map(function (x) { return '<div><div class="lbl">' + x[0] + '</div><div class="big num">' + (x[1] || 0) + '</div></div>'; }).join('') + '</div></div>';
+    var m = h.money, mi = Number(String(m.month).slice(5, 7)) - 1;
+    return '<div class="hero slim">' + RING + '<div class="slim-r"><div><div class="lbl">Masuk ' + esc(BULAN[mi] || '') + '</div><div class="soft" style="margin-top:4px">' + (m.waitingN ? '+' + esc(m.waiting ? rpShort(m.waiting) : usd(m.usd && m.usd.waiting)) + ' menunggu konfirmasi' : 'Bulan lalu ' + esc(rpShort(m.lastMonth))) + '</div>' + usdLine(m) + '</div><span class="big num">' + esc(rpShort(m.in)) + '</span></div></div>';
   }
   function usdLine(m) {
     var u = m.usd;
     if (!u || !(u.in || u.lastMonth || u.next30 || u.waiting)) return '';
     return '<div class="soft num" style="margin-top:4px">Dolar: ' + esc(usd(u.in)) + ' masuk' + (u.lastMonth ? ' · bulan lalu ' + esc(usd(u.lastMonth)) : '') + (u.next30 ? ' · 30 hari ' + esc(usd(u.next30)) : '') + '</div>';
   }
-  function todoRow(t) {
-    if (t.kind === 'sehat') return '<button type="button" class="row" data-act="health">' + tile('pulse', true) + '<span class="grow"><span class="t">Kesehatan</span><span class="sub">' + esc(t.text) + '</span></span>' + (t.n > 1 ? '<span class="tag bad">' + t.n + '</span>' : chev()) + '</button>';
-    var name = t.name || nameOf(t.slug);
-    if (t.kind === 'bukti') return '<button type="button" class="row" data-act="proof" data-slug="' + esc(t.slug) + '" data-id="' + esc(t.id) + '">' + tile('receipt') + '<span class="grow"><span class="t">Bukti bayar</span><span class="sub">' + esc(name + ' · ' + tierName(t.tier) + ' · ' + rp(t.amount, t.cur)) + '</span></span><span class="tag">Cek</span></button>';
-    if (t.kind === 'ikuti') return withChat(t.slug, '', '<button type="button" class="row" data-act="note" data-slug="' + esc(t.slug) + '" data-id="' + t.id + '">' + tile('note') + '<span class="grow"><span class="t">Tindak lanjut</span><span class="sub ell" style="display:block">' + esc(name + ' · ' + t.text) + '</span></span>' + (t.days < 0 ? '<span class="tag bad">' + esc(dShort(t.follow)) + '</span>' : '<span class="tag">Hari ini</span>') + '</button>');
-    if (t.kind === 'sepi' || t.kind === 'kosong') return withChat(t.slug, t.kind === 'sepi' ? 'sepi' : 'halo', '<button type="button" class="row" data-act="coach" data-slug="' + esc(t.slug) + '">' + tile(t.kind === 'sepi' ? 'moon' : 'userPlus') + '<span class="grow"><span class="t">' + (t.kind === 'sepi' ? 'Lama tidak aktif' : 'Belum ada klien') + '</span><span class="sub">' + esc(name + ' · ' + (t.kind === 'sepi' ? t.quiet + ' hari' : 'daftar ' + t.age + ' hari lalu')) + '</span></span></button>');
-    if (t.kind === 'penuh') return withChat(t.slug, 'penuh', '<button type="button" class="row" data-act="coach" data-slug="' + esc(t.slug) + '">' + tile('alert', true) + '<span class="grow"><span class="t">Klien penuh</span><span class="sub">' + esc(name + ' · ' + t.plan + ' ' + t.used + '/' + t.max) + '</span></span></button>');
-    var label = t.kind === 'trial' ? 'Trial habis' : t.kind === 'gratis' ? 'Akses gratis habis' : t.kind === 'telat' ? 'Telat bayar' : 'Jatuh tempo';
-    var sub = name + ' · ' + dShort(t.date) + (t.amount ? ' · ' + rpShort(t.amount, t.cur) : '');
-    return withChat(t.slug, t.kind === 'gratis' ? 'trial' : t.kind, '<button type="button" class="row" data-act="coach" data-slug="' + esc(t.slug) + '">' + tile(t.kind === 'trial' ? 'clock' : t.kind === 'gratis' ? 'gift' : 'calendar', t.kind === 'telat') + '<span class="grow"><span class="t">' + label + '</span><span class="sub">' + esc(sub) + '</span></span>' + daysTag(t.days) + '</button>');
+  // T-4201 (docs/hq/README.md): one line per coach with the reason, Chat and the one button that fits. [label, data-act, chat template]
+  var NEXT = { sehat: ['Lihat', 'health'], bukti: ['Periksa', 'proof'], telat: ['Catat bayar', 'pay-new', 'telat'], siap: ['Beri diskon', 'disc', 'siap'], penuh: ['Ubah paket', 'plan', 'penuh'],
+    trial: ['Tambah hari', 'trial', 'trial'], gratis: ['Tambah hari', 'free', 'trial'], ikuti: ['Selesai', 'follow-done', ''], kosong: ['Lihat', 'coach', 'halo'], sesi: ['Lihat', 'coach', 'sesi'], sepi: ['Lihat', 'coach', 'sepi'], tempo: ['Lihat', 'coach', 'tempo'] };
+  function nextBtns(t, page) {
+    var n = NEXT[t.kind], d = ' data-slug="' + esc(t.slug) + '"' + (t.id != null ? ' data-id="' + esc(t.id) + '"' : ''), one = page && n[1] === 'coach' ? '' : '<button type="button" class="btn line" data-act="' + n[1] + '"' + d + '>' + n[0] + '</button>';
+    var chat = n[2] == null ? '' : '<button type="button" class="btn solid" data-act="chat" data-tpl="' + n[2] + '"' + d + '>Chat</button>';
+    return chat + one;
   }
+  function todoRow(t) {
+    var go = t.kind === 'sehat' ? 'health' : 'coach';
+    return '<div class="next"><div class="next-h"><button type="button" class="next-t" data-act="' + go + '" data-slug="' + esc(t.slug) + '"><span class="t ell">' + esc(t.name || nameOf(t.slug)) + '</span><span class="why' + (t.kind === 'telat' || t.kind === 'sehat' ? ' bad' : '') + '">' + esc(t.why) + '</span></button>' +
+      (t.slug ? '<button type="button" class="icon-btn" data-act="next-more" data-slug="' + esc(t.slug) + '" data-kind="' + t.kind + '" aria-label="Lainnya, ' + esc(t.name) + '">' + icon('more', 20, 3) + '</button>' : '') + '</div><div class="next-b">' + nextBtns(t) + '</div></div>';
+  }
+  /** ⋯ on a line: the other common jobs, one tap further, and Nanti. */
+  function sheetNext(slug, kind) {
+    var c = rowOf(slug) || {};
+    openSheet('next', c.name || slug, '<div class="card">' + planRows(c, slug) + '</div>' +
+      (kind === 'bukti' ? '' : '<div class="card"><button type="button" class="row" data-act="later" data-slug="' + esc(slug) + '" data-kind="' + esc(kind) + '">' + tile('clock') + '<span class="grow"><span class="t6">Nanti</span><span class="sub">Sembunyikan 7 hari</span></span></button></div>'));
+  }
+  var STEP = [['daftar', 'Daftar'], ['klien', 'Ada klien'], ['mulai', 'Mulai'], ['bayar', 'Bayar']];
+  function pathCard(p) {
+    return '<div class="h2">Perjalanan coach</div><div class="card path">' + STEP.map(function (x) {
+      return '<button type="button" data-act="step" data-k="' + x[0] + '"><span class="big num">' + (p[x[0]] || 0) + '</span><span class="sub">' + x[1] + '</span></button>';
+    }).join('') + '</div>';
+  }
+  function names(l) { return l.map(function (x) { return x.name; }).join(', '); }
+  /** The last 7 days in numbers and names (T-4210: fixed rules, no AI). */
+  function weekLines(w) {
+    var line = function (label, list) { return '<div class="row"><span class="grow"><span class="t6">' + label + '</span>' + (list.length ? '<span class="sub">' + esc(names(list)) + '</span>' : '') + '</span><span class="big count num">' + list.length + '</span></div>'; };
+    var d = w.sessions - w.before;
+    return '<div class="card"><div class="row"><span class="grow"><span class="t6">Sesi selesai</span><span class="sub">' + (d === 0 ? 'Sama seperti 7 hari sebelumnya' : (d > 0 ? 'Naik' : 'Turun') + ' dari ' + w.before) + '</span></span><span class="big count num">' + w.sessions + '</span></div>' +
+      line('Coach baru', w.new) + line('Mulai', w.started) + line('Bayar', w.paid) + line('Berhenti membuka panel', w.quiet) + '</div>' +
+      (w.first ? '<div class="h2">Dahulukan</div><div class="card"><button type="button" class="row" data-act="coach" data-slug="' + esc(w.first.slug) + '"><span class="grow"><span class="t">' + esc(w.first.name) + '</span><span class="sub">' + esc(w.first.why) + '</span></span>' + chev() + '</button></div>' : '');
+  }
+  function sheetWeek() { if (S.home) openSheet('week', 'Ringkasan 7 hari', weekLines(S.home.week) + '<div class="h2">Pendaftaran</div>' + growthCard(S.home.growth)); }
   /** A to-do row with a chat button beside it (its own button, so the row still opens the coach). */
   function withChat(slug, tpl, row) {
     return '<div class="row-w">' + row + '<button type="button" class="icon-btn" data-act="chat" data-slug="' + esc(slug) + '" data-tpl="' + tpl + '" aria-label="Chat ' + esc(nameOf(slug)) + '">' + icon('chat', 20) + '</button></div>';
@@ -246,17 +269,18 @@
   function viewHome() {
     var h = S.home;
     if (!h) return S.err.home ? errBox('home') : skel(3, true);
-    var todo = h.todo.length ? h.todo.map(todoRow).join('') : '<div class="empty">Semua beres.</div>';
-    return '<div class="cols"><div class="col">' + moneyHero(h) + '<div class="h2" id="todo">Perlu tindakan</div><div class="card">' + todo + '</div></div>' +
-      '<div class="col"><div class="h2 only-phone">Tumbuh</div>' + growthCard(h.growth) + '<div class="h2">Kapasitas</div><button type="button" class="card pad" data-act="tab" data-tab="sys" style="display:block;width:100%">' + meters(h.capacity) + '</button></div>' +
-      '<div class="col only-pc-b"><div class="h2">Pembayaran terbaru</div><div class="card">' + payRows(h.payments, true) + '</div></div>' +
-      '<div class="col only-pc-b"><div class="h2">Kode promo</div><div class="card">' + codeRows(h.codes) + '</div></div></div>';
+    var n = h.todo.length, list = S.allTodo ? h.todo : h.todo.slice(0, 5);
+    var todo = n ? list.map(todoRow).join('') + (n > list.length ? '<button type="button" class="row" data-act="todo-all"><span class="grow t">Lihat semua</span><span class="val num">' + n + '</span>' + chev() + '</button>' : '') : '<div class="empty">Semua beres.</div>';
+    return '<div class="cols"><div class="col">' + moneyHero(h) + '<div class="h2" id="todo">Hari ini' + (n ? ' · ' + n : '') + '</div><div class="card">' + todo + '</div>' +
+      pathCard(h.path) + '<div class="card" style="margin-top:12px"><button type="button" class="row" data-act="week">' + tile('pulse') + '<span class="grow"><span class="t">Ringkasan 7 hari</span><span class="sub">' + h.week.sessions + ' sesi · ' + h.week.new.length + ' coach baru</span></span>' + chev() + '</button></div></div>' +
+      '<div class="col only-pc-b">' + growthCard(h.growth) + '<div class="h2">Kapasitas</div><button type="button" class="card pad" data-act="tab" data-tab="sys" style="display:block;width:100%">' + meters(h.capacity) + '</button>' +
+      '<div class="h2">Pembayaran terbaru</div><div class="card">' + payRows(h.payments, true) + '</div><div class="h2">Kode promo</div><div class="card">' + codeRows(h.codes) + '</div></div></div>';
   }
 
   // ── Coach list ─────────────────────────────────────────────────────────────────────────────────────────────────
-  var FILTERS = [['all', 'Semua'], ['bayar', 'Bayar'], ['trial', 'Trial'], ['free', 'Free'], ['gratis', 'Gratis'], ['diskon', 'Diskon'], ['telat', 'Telat'], ['nonaktif', 'Nonaktif'], ['keluar', 'Keluar']];
+  var FILTERS = [['all', 'Semua'], ['bayar', 'Bayar'], ['trial', 'Trial'], ['free', 'Free'], ['gratis', 'Gratis'], ['diskon', 'Diskon'], ['telat', 'Telat'], ['nonaktif', 'Nonaktif'], ['keluar', 'Keluar'], ['s:daftar', 'Langkah: Daftar'], ['s:klien', 'Langkah: Ada klien'], ['s:mulai', 'Langkah: Mulai'], ['s:bayar', 'Langkah: Bayar']];
   var SORTS = [['new', 'Terbaru'], ['due', 'Jatuh tempo'], ['clients', 'Klien terbanyak'], ['name', 'Nama']];
-  function inFilter(c, f) { return f === 'keluar' ? c.out : !c.out && (f === 'all' || c.groups.indexOf(f) !== -1); }
+  function inFilter(c, f) { if (f.slice(0, 2) === 's:') return !!c.path && c.path.step === f.slice(2); return f === 'keluar' ? c.out : !c.out && (f === 'all' || c.groups.indexOf(f) !== -1); }
   function listed() {
     var q = S.q.trim().toLowerCase();
     var list = (S.coaches || []).filter(function (c) { return inFilter(c, S.filter) && (!q || (c.name + ' ' + c.slug + ' ' + c.email).toLowerCase().indexOf(q) !== -1); });
@@ -295,42 +319,58 @@
     if (c.free) perks.push('Akses gratis');
     if (c.discount) perks.push('Diskon ' + (c.discount.kind === 'pct' ? c.discount.value + '%' : rpShort(c.discount.value)));
     if (c.inactive) perks.push('Nonaktif');
+    var p = c.path || {}, at = STEP.map(function (x) { return x[0]; }).indexOf(p.step);
     var hero = '<div class="hero">' + RING + '<div class="who"><span class="ava">' + esc(ini(c.name)) + '</span><span class="grow" style="flex:1;min-width:0"><span class="ell" style="display:block;font-weight:800;font-size:1.125rem">' + esc(c.name) + '</span><span class="soft ell" style="display:block">app.xnkcoach.id/' + esc(c.slug) + '</span></span>' + tagHtml(c.tag) + '</div>' +
-      '<div class="lbl" style="margin-top:20px">Paket</div><div class="big plan">' + esc(c.plan) + '</div><div class="soft" style="margin-top:6px">' + esc(dueTxt(c)) + (c.bill != null && c.bill !== c.price && c.price ? ' · bayar ' + esc(rp(c.bill)) : '') + '</div>' +
-      (perks.length ? '<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">' + perks.map(function (p) { return '<span class="tag">' + esc(p) + '</span>'; }).join('') + '</div>' : '') +
-      (c.out ? '' : '<div class="acts"><button type="button" class="btn light go-chat" data-act="chat" data-slug="' + esc(c.slug) + '">Chat</button><button type="button" class="btn dim" data-act="pay-new" data-slug="' + esc(c.slug) + '">Catat bayar</button><button type="button" class="btn dim" data-act="plan">Ubah paket</button></div>') + '</div>';
-    var stats = '<div class="card cells c4" style="margin-top:12px">' +
-      '<div><div class="sub">Klien aktif</div><div class="big num">' + esc(clientsTxt(c)) + '</div></div>' +
-      '<div><div class="sub">Terakhir aktif</div><div class="v">' + esc(rel(c.last)) + '</div></div>' +
-      '<div><div class="sub">Daftar</div><div class="v">' + esc(monthOf(c.since)) + '</div></div>' +
-      '<div><div class="sub">Email</div><div class="v ell">' + esc(c.email || '-') + '</div></div></div>';
-    var sub = function (t) { return '<span class="sub">' + esc(t) + '</span>'; };
-    var acts = c.out ? '<div class="card"><div class="empty">Coach ini sudah keluar. Data dihapus otomatis pada hari ke-30.</div></div>' : '<div class="card">' +
-      '<button type="button" class="row" data-act="free">' + tile('gift') + '<span class="grow"><span class="t6">Akses gratis</span>' + sub(c.free ? c.free.name + (c.free.until ? ' · sampai ' + dLong(c.free.until) : ' · selamanya') : 'Tidak ada') + '</span>' + chev() + '</button>' +
-      '<button type="button" class="row" data-act="disc">' + tile('percent') + '<span class="grow"><span class="t6">Diskon</span>' + sub(c.discount ? discTxt(c.discount) : 'Tidak ada') + '</span>' + chev() + '</button>' +
-      '<button type="button" class="row" data-act="code-apply">' + tile('ticket') + '<span class="grow"><span class="t6">Kode promo</span>' + sub(full && c.codes.length ? c.codes.map(function (k) { return k.code; }).join(', ') : 'Pakai kode untuk coach ini') + '</span>' + chev() + '</button>' +
-      (c.tier === 'free' ? '<button type="button" class="row" data-act="trial">' + tile('clock') + '<span class="grow"><span class="t6">Trial</span>' + sub(c.trial ? 'Pro · habis ' + dLong(c.trial) : 'Tidak ada') + '</span>' + chev() + '</button>' : '') +
-      ((c.cycle === 'bulanan' || c.cycle === 'tahunan') && c.tier !== 'free' && c.tier !== 'gratis' ? '<button type="button" class="row" data-act="extend">' + tile('calPlus') + '<span class="grow t6">Perpanjang ' + (c.cycle === 'tahunan' ? '1 tahun' : '1 bulan') + '</span>' + chev() + '</button>' : '') +
-      '<div class="row">' + tile('eyeOff') + '<span class="grow"><span class="t6">Sembunyikan dari cari</span>' + sub(c.hidden ? 'Tidak tampil di xnkcoach.id' : 'Tampil di xnkcoach.id') + '</span>' + sw(c.hidden, 'hidden', 'Sembunyikan dari cari') + '</div>' +
-      '<div class="row">' + tile('power') + '<span class="grow"><span class="t6">Akun aktif</span>' + sub(c.inactive ? 'Nonaktif · panel baca saja' : 'Panel dan klien jalan') + '</span>' + sw(!c.inactive, 'active', 'Akun aktif') + '</div>' +
+      '<div class="big plan" style="margin-top:20px">' + esc(c.plan) + '</div><div class="soft" style="margin-top:6px">' + esc(dueTxt(c)) + (c.bill != null && c.bill !== c.price && c.price ? ' · bayar ' + esc(rp(c.bill)) : '') + '</div>' +
+      (perks.length ? '<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">' + perks.map(function (k) { return '<span class="tag">' + esc(k) + '</span>'; }).join('') + '</div>' : '') +
+      (at === -1 ? '' : '<ol class="steps" aria-label="Langkah coach">' + STEP.map(function (x, i) { return '<li' + (i <= at ? ' class="on"' : '') + (i === at ? ' aria-current="step"' : '') + '>' + x[1] + '</li>'; }).join('') + '</ol>') +
+      (c.out ? '' : '<div class="acts"><button type="button" class="btn light" data-act="chat" data-slug="' + esc(c.slug) + '">Chat</button><button type="button" class="btn dim" data-act="pack">Paket</button></div>') + '</div>';
+    if (c.out) return '<div class="cols"><div class="col">' + hero + '<div class="card" style="margin-top:12px"><div class="empty">Coach ini sudah keluar. Data dihapus otomatis pada hari ke-30.</div></div></div><div class="col">' + (full ? folds(c) : '') + '</div></div>';
+    var nx = c.next, next = nx ? '<div class="h2">Langkah berikutnya</div><div class="card"><div class="next"><div class="next-h"><div class="next-t"><span class="t">' + esc(nx.why) + '</span>' + (nx.more ? '<span class="why">+' + nx.more + ' hal lain</span>' : '') + '</div></div><div class="next-b">' + nextBtns(nx, true) + '</div></div></div>' : '';
+    var stats = '<div class="h2">Ringkasan</div><div class="card"><div class="cells c3"><div><div class="big num">' + esc(clientsTxt(c)) + '</div><div class="sub">Klien</div></div><div><div class="big num">' + (p.sessions || 0) + '</div><div class="sub">Sesi selesai</div></div><div><div class="v" style="margin-top:10px">' + esc(c.quiet == null ? '–' : c.quiet === 0 ? 'Hari ini' : c.quiet + ' hari lalu') + '</div><div class="sub" style="margin-top:2px">Buka panel</div></div></div>' +
+      (c.sum && c.sum.length ? '<ul class="sum">' + c.sum.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+    var bad = c.synced && c.synced.error ? '<div class="card" style="margin-top:12px"><div class="row"><span class="grow"><span class="t6 bad">Belum terkirim ke coach</span><span class="sub">' + esc(c.synced.error) + '</span></span></div></div>' : '';
+    var right = full ? folds(c) : S.err['coach:' + S.coach] ? errBox('coach:' + S.coach) : skel(3);
+    return '<div class="cols"><div class="col">' + hero + next + stats + bad + '</div><div class="col fold-col">' + right + '</div></div>';
+  }
+  /** Closed rows of the coach page; notes and usage start open on a PC. Nothing is remembered for the next coach. */
+  function fold(key, title, val, inner) {
+    var on = key in S.open ? S.open[key] : (key === 'note' || key === 'use') && window.matchMedia('(min-width: 900px)').matches;
+    return '<div class="card fold"><button type="button" class="row" data-act="fold" data-k="' + key + '" aria-expanded="' + on + '"><span class="grow t">' + title + '</span><span class="val">' + esc(val) + '</span><span class="chev">' + icon('down') + '</span></button>' + (on ? '<div class="fold-b">' + inner + '</div>' : '') + '</div>';
+  }
+  function folds(c) {
+    var inv = c.invite, open = (c.notes || []).filter(function (n) { return n.follow && !n.done; }).length;
+    return fold('note', 'Catatan', open ? open + ' perlu tindak lanjut' : (c.notes || []).length || '', noteRows(c)) +
+      (c.act ? fold('use', 'Pemakaian', c.act.weeks[7].ses + ' sesi, 7 hari', actRows(c.act)) : '') +
+      fold('pay', 'Pembayaran', c.pays.length || '', payRows(c.pays.map(function (p) { return Object.assign({ slug: c.slug }, p); }), false)) +
+      fold('inv', 'Undangan', inv.invited || '', '<div class="row"><span class="grow"><span class="t6">Link undangan</span><span class="sub ell" style="display:block">' + esc(inv.link.replace(/^https:\/\//, '')) + '</span></span><button type="button" class="btn" style="min-height:44px;padding:0 6px" data-act="copy" data-text="' + esc(inv.link) + '">Salin</button></div>' +
+        '<div class="cells c3" style="border-top:1px solid var(--line)"><div><div class="big num">' + inv.invited + '</div><div class="sub">Diundang</div></div><div><div class="big num">' + inv.paid + '</div><div class="sub">Bayar</div></div><div><div class="big num">' + inv.free + '</div><div class="sub">Bln gratis</div></div></div>' +
+        (c.invitedBy ? '<div class="row"><span class="grow sub">Diundang oleh</span><b>' + esc(nameOf(c.invitedBy)) + '</b></div>' : '')) +
+      fold('log', 'Riwayat', '', c.log.length ? c.log.slice(0, 12).map(function (l) {
+        return '<div class="row" style="align-items:flex-start"><span class="sub num" style="width:52px;flex:none;padding-top:1px">' + esc(dShort(new Date(new Date(l.at).getTime() + 7 * 3600e3).toISOString().slice(0, 10))) + '</span><span class="grow"><span class="t6" style="font-size:.875rem">' + esc(l.what) + '</span><span class="sub">' + esc((l.by === 'sistem' ? 'Otomatis' : 'Pemilik') + (l.notified ? ' · coach diberi tahu' : '')) + '</span></span></div>';
+      }).join('') : '<div class="empty">Belum ada perubahan.</div>') +
+      (c.out ? '' : fold('more', 'Lainnya', '', moreRows(c)));
+  }
+  function subTxt(t) { return '<span class="sub">' + esc(t) + '</span>'; }
+  function moreRows(c) {
+    return '<div class="row"><span class="grow"><span class="t6 ell">' + esc(c.email || 'Email belum ada') + '</span>' + subTxt('Daftar ' + monthOf(c.since)) + '</span></div>' +
+      '<div class="row">' + tile('eyeOff') + '<span class="grow"><span class="t6">Sembunyikan dari cari</span>' + subTxt(c.hidden ? 'Tidak tampil di xnkcoach.id' : 'Tampil di xnkcoach.id') + '</span>' + sw(c.hidden, 'hidden', 'Sembunyikan dari cari') + '</div>' +
+      '<div class="row">' + tile('power') + '<span class="grow"><span class="t6">Akun aktif</span>' + subTxt(c.inactive ? 'Nonaktif · panel baca saja' : 'Panel dan klien jalan') + '</span>' + sw(!c.inactive, 'active', 'Akun aktif') + '</div>' +
       '<button type="button" class="row" data-act="pin">' + tile('key') + '<span class="grow t6">Reset PIN</span>' + chev() + '</button>' +
       '<button type="button" class="row" data-act="edit">' + tile('edit') + '<span class="grow t6">Ubah data coach</span>' + chev() + '</button>' +
-      '<button type="button" class="row red" data-act="close-acc">' + tile('userX', true) + '<span class="grow t6" style="font-weight:700">Tutup akun</span></button></div>';
-    var right = '';
-    if (!full) right = S.err['coach:' + S.coach] ? errBox('coach:' + S.coach) : skel(3);
-    else {
-      var inv = c.invite;
-      right = noteCard(c) + (c.act ? actCard(c.act) : '') + '<div class="h2">Undangan</div><div class="card"><div class="row"><span class="grow"><span class="t6">Link undangan</span><span class="sub ell" style="display:block">' + esc(inv.link.replace(/^https:\/\//, '')) + '</span></span><button type="button" class="btn" style="min-height:44px;padding:0 6px" data-act="copy" data-text="' + esc(inv.link) + '">Salin</button></div>' +
-        '<div class="cells c3" style="border-top:1px solid var(--line)"><div><div class="big num">' + inv.invited + '</div><div class="sub">Diundang</div></div><div><div class="big num">' + inv.paid + '</div><div class="sub">Bayar</div></div><div><div class="big num">' + inv.free + '</div><div class="sub">Bln gratis</div></div></div>' +
-        (c.invitedBy ? '<div class="row"><span class="grow sub">Diundang oleh</span><b>' + esc(nameOf(c.invitedBy)) + '</b></div>' : '') + '</div>' +
-        '<div class="h2">Pembayaran</div><div class="card">' + payRows(c.pays.map(function (p) { return Object.assign({ slug: c.slug }, p); }), false) + '</div>' +
-        '<div class="h2">Riwayat</div><div class="card">' + (c.log.length ? c.log.slice(0, 12).map(function (l) {
-          return '<div class="row" style="align-items:flex-start"><span class="sub num" style="width:52px;flex:none;padding-top:1px">' + esc(dShort(new Date(new Date(l.at).getTime() + 7 * 3600e3).toISOString().slice(0, 10))) + '</span><span class="grow"><span class="t6" style="font-size:.875rem">' + esc(l.what) + '</span><span class="sub">' + esc((l.by === 'sistem' ? 'Otomatis' : 'Pemilik') + (l.notified ? ' · coach diberi tahu' : '')) + '</span></span></div>';
-        }).join('') : '<div class="empty">Belum ada perubahan.</div>') + '</div>' +
-        (c.synced && c.synced.error ? '<div class="h2">Kirim ke coach</div><div class="card"><div class="row"><span class="grow"><span class="t6 bad">Belum terkirim</span><span class="sub">' + esc(c.synced.error) + '</span></span></div></div>' : '');
-    }
-    return '<div class="cols"><div class="col">' + hero + stats + '<div class="h2">Tindakan</div>' + acts + '</div><div class="col">' + right + '</div></div>';
+      '<button type="button" class="row red" data-act="close-acc">' + tile('userX', true) + '<span class="grow t6" style="font-weight:700">Tutup akun</span></button>';
   }
+  /** Everything about the plan in one list: the Paket sheet and the ⋯ of a line on the first screen. */
+  function planRows(c, slug) {
+    var d = ' data-slug="' + esc(slug) + '"', codes = (S.detail[slug] || {}).codes || [];
+    var one = function (act, ic, name, val) { return '<button type="button" class="row" data-act="' + act + '"' + d + '>' + tile(ic) + '<span class="grow"><span class="t6">' + name + '</span>' + (val ? subTxt(val) : '') + '</span>' + chev() + '</button>'; };
+    return one('plan', 'edit', 'Ubah paket', c.plan) + one('free', 'gift', 'Akses gratis', c.free ? c.free.name + (c.free.until ? ' · sampai ' + dLong(c.free.until) : ' · selamanya') : '') +
+      one('disc', 'percent', 'Diskon', c.discount ? discTxt(c.discount) : '') + one('code-apply', 'ticket', 'Kode promo', codes.map(function (k) { return k.code; }).join(', ')) +
+      (c.tier === 'free' ? one('trial', 'clock', 'Trial', c.trial ? 'Pro · habis ' + dLong(c.trial) : '') : '') +
+      ((c.cycle === 'bulanan' || c.cycle === 'tahunan') && c.tier !== 'free' && c.tier !== 'gratis' ? one('extend', 'calPlus', 'Perpanjang ' + (c.cycle === 'tahunan' ? '1 tahun' : '1 bulan'), '') : '') +
+      one('pay-new', 'receipt', 'Catat bayar', '');
+  }
+  function sheetPack() { var c = cur(); openSheet('pack', 'Paket ' + c.name, '<div class="card">' + planRows(c, c.slug) + '</div>'); }
 
   /** Uang → Grafik (T-3672): 12 months (tap a bar), next month, per plan, who stopped. */
   function statsView(x) {
@@ -503,7 +543,7 @@
     render();
   }
   function go(tab, coach, replace, page) {
-    S.tab = tab; S.coach = coach || ''; S.page = page || '';
+    S.tab = tab; S.coach = coach || ''; S.page = page || ''; S.sel = ''; S.open = {}; S.allTodo = false;
     var st = { hq: 1, tab: S.tab, coach: S.coach, page: S.page };
     try { if (replace) history.replaceState(st, ''); else history.pushState(st, ''); } catch (e) { /* file:// */ }
     render(); want();
@@ -560,7 +600,7 @@
     render();
     if (o.busy) toast(o.busy);
     return call.apply(null, [fn].concat(args)).then(function (d) {
-      if (d && d.coach) { var was = S.detail[d.coach.slug]; if (was && was.act && !d.coach.act) d.coach.act = was.act; S.detail[d.coach.slug] = d.coach; mergeRow(d.coach); }
+      if (d && d.coach) { var was = S.detail[d.coach.slug]; if (was && was.act && !d.coach.act) { d.coach.act = was.act; d.coach.sum = was.sum; } S.detail[d.coach.slug] = d.coach; mergeRow(d.coach); }
       if (d && d.codes && S.money) S.money.codes = d.codes;
       if (d && d.banners && S.sys) S.sys.banners = d.banners;
       if (o.then) o.then(d);
@@ -579,14 +619,22 @@
   function mergeRow(c) {
     if (!S.coaches) return;
     var i = -1; S.coaches.forEach(function (r, j) { if (r.slug === c.slug) i = j; });
-    var keep = {}; ['slug', 'name', 'email', 'source', 'panel', 'tier', 'plan', 'cycle', 'price', 'bill', 'due', 'state', 'days', 'trial', 'free', 'discount', 'clients', 'last', 'since', 'inactive', 'hidden', 'out', 'tag', 'groups', 'cur', 'chat', 'quiet'].forEach(function (k) { keep[k] = c[k]; });
+    var keep = {}; ['slug', 'name', 'email', 'source', 'panel', 'tier', 'plan', 'cycle', 'price', 'bill', 'due', 'state', 'days', 'trial', 'free', 'discount', 'clients', 'last', 'since', 'inactive', 'hidden', 'out', 'tag', 'groups', 'cur', 'chat', 'quiet', 'path', 'reward'].forEach(function (k) { keep[k] = c[k]; });
     if (i === -1) S.coaches.push(keep); else S.coaches[i] = keep;
   }
+  function todoDrop(slug) { if (S.home) S.home = Object.assign({}, S.home, { todo: S.home.todo.filter(function (t) { return t.slug !== slug; }) }); }
   function patchCoach(slug, fields) {
     if (S.detail[slug]) S.detail[slug] = Object.assign({}, S.detail[slug], fields);
     if (S.coaches) S.coaches = S.coaches.map(function (r) { return r.slug === slug ? Object.assign({}, r, fields) : r; });
   }
-  function cur() { return S.detail[S.coach] || rowOf(S.coach); }
+  function cur() { var s = S.sel || S.coach; return S.detail[s] || rowOf(s); }
+  /** Plan sheets opened from the first screen: the coach's details are read first (a custom plan must not open empty). */
+  function pick(slug, fn) {
+    if (slug) S.sel = slug;
+    var s = S.sel || S.coach;
+    if (S.detail[s]) return fn();
+    load('coach:' + s).then(function () { if (S.detail[s] && (S.sel || S.coach) === s) fn(); });
+  }
 
   // ── Sheets: forms ──────────────────────────────────────────────────────────────────────────────────────────────
   function sheetPlus() {
@@ -779,17 +827,19 @@
   function freeStop() { var c = cur(); save('hqFreeStop', [c.slug, on('f-notify')], { patch: function () { patchCoach(c.slug, { free: null }); }, ok: 'Akses gratis dicabut.' }); }
 
   function sheetDisc() {
-    var c = cur(), d = c.discount;
+    var c = cur(), d = c.discount, base = discBase(c);
     var body = '<div class="form"><div class="grid2">' + fld('Jenis', '<select class="in" id="ds-kind">' + opts([['pct', 'Persen'], ['rp', 'Rupiah']], d ? d.kind : 'pct') + '</select>') +
       fld('Nilai', '<input class="in num" id="ds-value" inputmode="numeric" value="' + esc(d ? d.value : '') + '" placeholder="20">') + '</div>' +
       fld('Berlaku', '<select class="in" id="ds-bills">' + opts([['1', '1 tagihan'], ['3', '3 tagihan'], ['6', '6 tagihan'], ['12', '12 tagihan'], ['', 'Selamanya']], d ? (d.bills == null ? '' : d.bills) : '3') + '</select>') + '</div>' +
-      '<div class="card kv" style="margin-top:12px"><div class="row"><span class="grow sub">Harga normal</span><span class="num" style="text-decoration:line-through;color:var(--muted)">' + esc(rp(c.price)) + '</span></div><div class="row"><span class="grow sub">Bayar</span><b class="big num" style="font-size:1.375rem" id="ds-out">' + esc(rp(c.price)) + '</b></div></div>' +
+      '<div class="card kv" style="margin-top:12px"><div class="row"><span class="grow sub">' + (c.price ? 'Harga normal' : 'Contoh, ' + esc(tierName('pro30'))) + '</span><span class="num" style="text-decoration:line-through;color:var(--muted)">' + esc(rp(base)) + '</span></div><div class="row"><span class="grow sub">Bayar</span><b class="big num" style="font-size:1.375rem" id="ds-out">' + esc(rp(base)) + '</b></div></div>' +
       '<div style="margin-top:12px">' + notifyRow() + '</div>' +
       acts(['disc-save', 'Simpan diskon'], d ? '<button type="button" class="btn danger" data-act="disc-stop">Hapus</button>' : '');
     openSheet('disc', 'Diskon', body, discSync);
   }
+  /** A Free coach has no price yet: show the discount on Pro 30. */
+  function discBase(c) { return Number(c.price) || (PLANS.tiers.pro30 || {}).bulanan || 0; }
   function discSync() {
-    var c = cur(), k = v('ds-kind'), val = Number(v('ds-value').replace(/\D/g, '')) || 0, p = Number(c.price) || 0;
+    var c = cur(), k = v('ds-kind'), val = Number(v('ds-value').replace(/\D/g, '')) || 0, p = discBase(c);
     var cut = Math.min(p, k === 'pct' ? Math.round(p * Math.min(100, val) / 100) : val);
     if ($('ds-out')) $('ds-out').textContent = rp(Math.max(0, p - cut));
   }
@@ -866,7 +916,7 @@
 
   // ── Chat with coaches (T-3670): the text is filled here, WhatsApp opens through a wa.me link, the owner sends it ─
   var OWN = 'Halo Coach {nama}, saya Zan dari XNK.\n';
-  var DATA = [['nama', 'Nama coach'], ['paket', 'Paket'], ['tanggal', 'Tanggal habis / jatuh tempo'], ['jumlah', 'Jumlah tagihan'], ['klien', 'Klien latihan'], ['batas', 'Batas klien'], ['alamat', 'Alamat panel'], ['kabar', 'Kabar (diisi saat kirim)']];
+  var DATA = [['nama', 'Nama coach'], ['paket', 'Paket'], ['tanggal', 'Tanggal habis / jatuh tempo'], ['jumlah', 'Jumlah tagihan'], ['klien', 'Klien latihan'], ['batas', 'Batas klien'], ['alamat', 'Alamat panel'], ['sesi', 'Sesi selesai'], ['kabar', 'Kabar (diisi saat kirim)']];
   function tplOf(key) { return S.chat.filter(function (t) { return t.key === key; })[0] || null; }
   function tplOpts(sel) { return opts([['', 'Tulis sendiri']].concat(S.chat.map(function (t) { return [t.key, t.name]; })), sel); }
   function quietDays(c) { return c.quiet == null ? null : c.quiet; }
@@ -874,7 +924,7 @@
     var k = c.chat || {}, cl = c.clients || {}, first = String(k.name || c.name || '').replace(/^\s*coach\s+/i, '').trim().split(/\s+/)[0] || '';
     var free = c.free ? c.free.until : c.trial, due = c.free || c.trial || !c.bill ? '' : c.due;
     var date = key === 'trial' ? free : key === 'tempo' || key === 'telat' ? due : free || due;   // never call a bill date a trial end
-    return { nama: first, paket: String(c.plan || '').replace(/ trial$/i, ''), tanggal: date ? dShort(date) : '', jumlah: due ? rp(c.bill, c.cur) : '', klien: cl.used == null ? '' : String(cl.used), batas: cl.max ? String(cl.max) : '', alamat: k.url || '' };
+    return { nama: first, paket: String(c.plan || '').replace(/ trial$/i, ''), tanggal: date ? dShort(date) : '', jumlah: due ? rp(c.bill, c.cur) : '', klien: cl.used == null ? '' : String(cl.used), batas: cl.max ? String(cl.max) : '', alamat: k.url || '', sesi: c.path && c.path.sessions ? String(c.path.sessions) : '' };
   }
   /** Fills {…}; a line that needs a value this coach does not have is left out. {kabar} stays: it is typed by hand. */
   function fillTpl(text, c, key) {
@@ -886,9 +936,36 @@
   }
   function waUrl(c, text) { return 'https://wa.me/' + c.chat.wa + '?text=' + encodeURIComponent(text); }
   function gaps(text) { return /\{[^{}]*\}/.test(text); }
+  /** Values only the builder needs: unused features, the next plan up, discount and invite link. '' = the sentence is not offered. */
+  function bitVals(c) {
+    var d = S.detail[c.slug] || {}, un = d.act ? d.act.use.filter(function (u) { return !u.days; }).slice(0, 2).map(function (u) { return u.name; }) : [];
+    var i = PLANS.order.indexOf(c.tier), up = c.cur !== 'USD' && !c.free && i !== -1 && i < 3 ? (c.tier === 'free' ? 'pro30' : PLANS.order[i + 1]) : '', L = PLANS.limits[up] || {}, D = c.discount;
+    return { fitur: un.join(' dan '), saran: up ? tierName(up) : '', harga: up ? rp(PLANS.tiers[up].bulanan) : '', isi: !up ? '' : L.clients ? 'sampai ' + L.clients + ' klien' : 'klien tanpa batas',
+      diskon: D ? (D.kind === 'pct' ? D.value + '%' : rp(D.value)) + (D.bills == null ? '' : ' untuk ' + (D.left == null ? D.bills : D.left) + ' tagihan') : '', undangan: c.reward ? 'https://xnkcoach.id/daftar?ajak=' + c.slug : '' };
+  }
+  function bitText(b, c) {
+    var val = Object.assign(chatVals(c, ''), bitVals(c)), miss = false;
+    var out = b.text.replace(/\{([a-z]+)\}/g, function (m, f) { if (!val[f]) miss = true; return val[f]; });
+    return miss ? '' : out;
+  }
+  function bitsHtml(c) {
+    var text = $('ch-text').value;
+    return S.bits.map(function (b) { var t = bitText(b, c); return t ? '<div class="row"><span class="grow t6">' + esc(b.name) + '</span>' + sw(text.indexOf(t) !== -1, 'bit', b.name, ' data-k="' + esc(b.key) + '"') + '</div>' : ''; }).join('');
+  }
+  /** On = the sentence goes in above the last line (the friendly close); off = it is taken out again. Typed text stays. */
+  function bitToggle(key) {
+    var c = rowOf(chatSlug), b = S.bits.filter(function (x) { return x.key === key; })[0], t = b && c && bitText(b, c), el = $('ch-text');
+    if (!t) return;
+    var lines = el.value.replace(/\s+$/, '').split('\n'), i = lines.indexOf(t);
+    if (i !== -1) lines.splice(i, 1);
+    else if (el.value.indexOf(t) !== -1) lines = el.value.replace(t, '').replace(/ {2,}/g, ' ').split('\n');
+    else lines.splice(lines.length > 2 ? lines.length - 1 : lines.length, 0, t);
+    el.value = lines.join('\n'); chatSync();
+    var nb = $('ch-bits').querySelector('[data-k="' + key + '"]'); if (nb) nb.focus({ preventScroll: true });
+  }
   function pickTpl(c) {
     var q = quietDays(c), age = (Date.now() - new Date(c.since).getTime()) / 864e5;
-    return c.tag === 'telat' ? 'telat' : c.tag === 'penuh' ? 'penuh' : age <= 3 ? 'halo' : c.trial ? 'trial' : c.due && c.days != null && c.days <= 7 ? 'tempo' : q != null && q >= 7 ? 'sepi' : '';
+    return c.tag === 'telat' ? 'telat' : c.tag === 'penuh' ? 'penuh' : age <= 3 ? 'halo' : c.path && c.path.step === 'mulai' && c.tier === 'free' && !c.free ? 'siap' : c.trial ? 'trial' : c.due && c.days != null && c.days <= 7 ? 'tempo' : q != null && q >= 7 ? 'sepi' : '';
   }
   var chatSlug = '';
   function sheetChat(slug, key) {
@@ -898,8 +975,9 @@
     chatSlug = slug;
     var wa = c.chat && c.chat.wa;
     openSheet('chat', 'Chat ' + c.name, '<div class="form">' + fld('Template', '<select class="in" id="ch-tpl">' + tplOpts(key) + '</select>') +
-      fld('Pesan', '<textarea class="in msg" id="ch-text" maxlength="1500"></textarea>') + '</div><p class="err" id="ch-err"></p>' +
-      '<div class="btns"><a class="btn primary" id="ch-go" data-act="chat-go" target="_blank" rel="noopener">' + icon('chat') + 'Buka WhatsApp</a></div>' + (wa ? '' : '<p class="err">Nomor WhatsApp coach ini belum ada.</p>'), chatFill);
+      fld('Pesan', '<textarea class="in msg" id="ch-text" maxlength="1500"></textarea>') + '</div><p class="err" id="ch-err"></p><div class="h2">Tambah kalimat</div><div class="card tight" id="ch-bits"></div>' +
+      '<div class="btns stick"><a class="btn primary" id="ch-go" data-act="chat-go" target="_blank" rel="noopener">' + icon('chat') + 'Buka WhatsApp</a></div>' + (wa ? '' : '<p class="err">Nomor WhatsApp coach ini belum ada.</p>'), chatFill);
+    if (!S.detail[slug]) load('coach:' + slug, true).then(function () { if (sheetOpen && sheetKind === 'chat' && chatSlug === slug) $('ch-bits').innerHTML = bitsHtml(rowOf(slug)); });   // the unused features
   }
   function chatFill() {
     var c = rowOf(chatSlug), t = tplOf(v('ch-tpl'));
@@ -907,6 +985,7 @@
   }
   function chatSync() {
     var c = rowOf(chatSlug), text = $('ch-text').value, bad = gaps(text), ok = !!(c && c.chat && c.chat.wa && text.trim()) && !bad, a = $('ch-go');
+    $('ch-bits').innerHTML = c ? bitsHtml(c) : '';
     $('ch-err').textContent = bad ? 'Isi dulu bagian ' + text.match(/\{[^{}]*\}/)[0] : '';
     a.classList.toggle('off', !ok); a.setAttribute('aria-disabled', String(!ok));
     if (ok) a.href = waUrl(c, text); else a.removeAttribute('href');
@@ -919,24 +998,24 @@
   // Private notes (never shown to the coach); a note with a day comes back in "Perlu tindakan" on that day.
   /** Pemakaian (T-3673): 8 weeks of one number, picked above; then the features. */
   var ACT = [['ses', 'Sesi selesai'], ['lat', 'Latihan'], ['klien', 'Klien latihan']];
-  function actCard(a) {
+  function actRows(a) {
     var k = S.act || 'ses', max = Math.max.apply(null, a.weeks.map(function (w) { return w[k]; }).concat(1)), last = a.weeks[7];
     var bars = a.weeks.map(function (w, i) {
       return '<div' + (i === 7 ? ' class="now"' : '') + '><b class="num">' + w[k] + '</b><i style="height:' + Math.max(3, Math.round(w[k] / max * 72)) + 'px"></i><span>' + esc(dShort(w.from).split(' ')[0]) + '</span></div>';
     }).join('');
-    return '<div class="h2">Pemakaian</div><div class="card"><div class="cells c3 pick" role="group" aria-label="Pemakaian 7 hari terakhir">' + ACT.map(function (x) {
+    return '<div class="cells c3 pick" role="group" aria-label="Pemakaian 7 hari terakhir">' + ACT.map(function (x) {
       return '<button type="button" data-act="act" data-k="' + x[0] + '" aria-pressed="' + (x[0] === k) + '"><span class="big num">' + last[x[0]] + '</span><span class="sub">' + x[1] + '</span></button>';
-    }).join('') + '</div><div class="weeks" aria-label="8 minggu">' + bars + '</div></div>' +
-      '<div class="h2">Fitur, ' + (a.since ? 'sejak ' + esc(dShort(a.since)) : '30 hari') + '</div><div class="card feats">' + a.use.map(function (u) {
+    }).join('') + '</div><div class="weeks" aria-label="8 minggu">' + bars + '</div>' +
+      '<div class="row feats-h"><span class="sub">Fitur, ' + (a.since ? 'sejak ' + esc(dShort(a.since)) : '30 hari') + '</span></div><div class="feats">' + a.use.map(function (u) {
         return '<div><span>' + esc(u.name) + '</span><span class="' + (u.days ? 'num b' : 'sub') + '">' + (u.days ? u.days + ' hari' : 'Belum') + '</span></div>';
       }).join('') + '</div>';
   }
-  function noteCard(c) {
+  function noteRows(c) {
     var t = todayWib();
-    return '<div class="h2">Catatan</div><div class="card">' + (c.notes || []).map(function (n) {
+    return (c.notes || []).map(function (n) {
       var due = n.follow && !n.done;
       return '<button type="button" class="row" data-act="note" data-slug="' + esc(c.slug) + '" data-id="' + n.id + '"><span class="grow"><span class="t6" style="white-space:pre-line;overflow-wrap:anywhere">' + esc(n.text) + '</span><span class="sub">' + esc(dShort(new Date(new Date(n.at).getTime() + 7 * 3600e3).toISOString().slice(0, 10))) + '</span></span>' + (due ? '<span class="tag' + (n.follow < t ? ' bad' : '') + '">' + esc(n.follow === t ? 'Hari ini' : dShort(n.follow)) + '</span>' : '') + chev() + '</button>';
-    }).join('') + '<button type="button" class="row" data-act="note" data-slug="' + esc(c.slug) + '">' + tile('plus') + '<span class="grow t">Tulis catatan</span></button></div>';
+    }).join('') + '<button type="button" class="row" data-act="note" data-slug="' + esc(c.slug) + '">' + tile('plus') + '<span class="grow t">Tulis catatan</span></button>';
   }
   function sheetNote(slug, id) {
     var n = id ? ((S.detail[slug] && S.detail[slug].notes) || []).concat((S.home && S.home.todo || []).filter(function (t) { return t.kind === 'ikuti'; })).filter(function (x) { return String(x.id) === String(id); })[0] : null;
@@ -1023,7 +1102,7 @@
   document.addEventListener('click', function (ev) {
     var el = ev.target.closest('[data-act]');
     if (!el || el.disabled) return;
-    var a = el.getAttribute('data-act'), slug = el.getAttribute('data-slug'), c = S.coach && cur();
+    var a = el.getAttribute('data-act'), slug = el.getAttribute('data-slug'), c = (S.sel || S.coach) && cur();
     switch (a) {
       case 'tab': closeSheet(true); go(el.getAttribute('data-tab')); break;
       case 'back': history.back(); break;
@@ -1041,12 +1120,20 @@
       case 'copy': (navigator.clipboard ? navigator.clipboard.writeText(el.getAttribute('data-text')) : Promise.reject()).then(function () { toast('Link disalin.'); }, function () { toast(el.getAttribute('data-text')); }); break;
       case 'toggle': el.setAttribute('aria-checked', el.getAttribute('aria-checked') === 'true' ? 'false' : 'true'); break;
       case 'pick-tier': [].forEach.call($('sheet-body').querySelectorAll('[data-act="pick-tier"]'), function (b) { b.setAttribute('aria-checked', String(b === el)); }); planSync(); break;
+      case 'pack': S.sel = ''; pick('', sheetPack); break;
+      case 'fold': { var fk = el.getAttribute('data-k'); S.open[fk] = el.getAttribute('aria-expanded') !== 'true'; render(); var fb = document.querySelector('[data-act="fold"][data-k="' + fk + '"]'); if (fb) fb.focus({ preventScroll: true }); break; }
+      case 'next-more': sheetNext(slug, el.getAttribute('data-kind')); break;
+      case 'later': save('hqLater', [slug, el.getAttribute('data-kind')], { patch: function () { todoDrop(slug); }, ok: 'Muncul lagi 7 hari lagi.' }); break;
+      case 'follow-done': { var nid = Number(el.getAttribute('data-id')); save('hqNoteDone', [slug, nid], { patch: function () { todoDrop(slug); if (S.detail[slug]) patchCoach(slug, { next: null, notes: (S.detail[slug].notes || []).map(function (n) { return n.id === nid ? Object.assign({}, n, { done: true }) : n; }) }); }, ok: 'Selesai.' }); break; }
+      case 'todo-all': S.allTodo = true; render(); break;
+      case 'step': S.filter = 's:' + el.getAttribute('data-k'); S.q = ''; go('coach'); break;
+      case 'week': sheetWeek(); break;
       case 'hidden': { var hid = el.getAttribute('aria-checked') !== 'true'; save('hqHidden', [c.slug, hid], { patch: function () { patchCoach(c.slug, { hidden: hid }); }, ok: hid ? 'Disembunyikan dari cari coach.' : 'Tampil lagi di cari coach.' }); break; }
       case 'active': { var act = el.getAttribute('aria-checked') !== 'true'; if (!act) sheetConfirm('inactive', 'Nonaktifkan akun', 'Panel ' + c.name + ' jadi baca saja. Klien tetap bisa memakai aplikasi.', 'Nonaktifkan', true); else save('hqActive', [c.slug, true, true], { patch: function () { patchCoach(c.slug, { inactive: false }); }, ok: 'Akun aktif lagi.' }); break; }
       case 'inactive-go': save('hqActive', [c.slug, false, on('f-notify')], { patch: function () { patchCoach(c.slug, { inactive: true, tag: 'nonaktif' }); }, ok: 'Nonaktif: panel baca saja.' }); break;
-      case 'plan': sheetPlan(); break;
+      case 'plan': pick(slug, sheetPlan); break;
       case 'plan-save': planSave(); break;
-      case 'pay-new': sheetPay(slug || (c && c.slug) || ''); break;
+      case 'pay-new': sheetPay(slug || S.coach || ''); break;
       case 'pay-edit': sheetPay(slug, el.getAttribute('data-at')); break;
       case 'pay-save': paySave(); break;
       case 'pay-del': payDel(); break;
@@ -1060,26 +1147,27 @@
       case 'add-save': addSave(); break;
       case 'edit': sheetEdit(); break;
       case 'edit-save': editSave(); break;
-      case 'free': sheetFree(); break;
+      case 'free': pick(slug, sheetFree); break;
       case 'free-save': freeSave(); break;
       case 'free-stop': freeStop(); break;
-      case 'disc': sheetDisc(); break;
+      case 'disc': pick(slug, sheetDisc); break;
       case 'disc-save': discSave(); break;
       case 'disc-stop': discStop(); break;
-      case 'trial': sheetTrial(); break;
+      case 'trial': pick(slug, sheetTrial); break;
       case 'trial-save': trialSave(); break;
       case 'code': sheetCode(el.getAttribute('data-code')); break;
       case 'code-save': codeSave(); break;
       case 'code-del': codeDel(el.getAttribute('data-code')); break;
-      case 'code-apply': sheetCodeApply(); break;
+      case 'code-apply': pick(slug, sheetCodeApply); break;
       case 'code-apply-save': codeApplySave(); break;
-      case 'extend': sheetConfirm('extend', 'Perpanjang', 'Paket ' + c.name + ' diperpanjang ' + (c.cycle === 'tahunan' ? '1 tahun' : '1 bulan') + ' tanpa biaya.', 'Perpanjang'); break;
+      case 'extend': pick(slug, function () { var c = cur(); sheetConfirm('extend', 'Perpanjang', 'Paket ' + c.name + ' diperpanjang ' + (c.cycle === 'tahunan' ? '1 tahun' : '1 bulan') + ' tanpa biaya.', 'Perpanjang'); }); break;
       case 'extend-go': save('hqExtend', [c.slug, on('f-notify')], { ok: 'Diperpanjang.' }); break;
       case 'pin': sheetConfirm('pin', 'Reset PIN', 'PIN baru dibuat dan dikirim ke email ' + (c.email || 'coach') + '.', 'Reset PIN'); break;
       case 'pin-go': save('hqResetPin', [c.slug], { busy: 'Membuat PIN baru…', ok: 'PIN baru dikirim ke email coach.' }); break;
       case 'close-acc': sheetClose(); break;
       case 'close-go': save('hqClose', [c.slug, v('cl-confirm')], { busy: 'Menutup akun…', patch: function () { patchCoach(c.slug, { out: true, tag: 'keluar' }); }, ok: 'Akun ditutup. Data dihapus hari ke-30.' }); break;
       case 'chat': sheetChat(slug, el.getAttribute('data-tpl')); break;
+      case 'bit': bitToggle(el.getAttribute('data-k')); break;
       case 'chat-go': if (el.getAttribute('href')) logChat(chatSlug, v('ch-tpl')); else toast(v('ch-text') && gaps(v('ch-text')) ? $('ch-err').textContent : 'Belum bisa dikirim.', 'bad'); break;
       case 'note': sheetNote(slug, el.getAttribute('data-id')); break;
       case 'note-save': noteSave(); break;
@@ -1134,6 +1222,7 @@
   window.addEventListener('popstate', function (ev) {
     if (sheetOpen) { sheetPushed = false; closeSheet(true); return; }
     var st = ev.state || {};
+    if ((st.coach || '') !== S.coach || (st.tab || 'home') !== S.tab) { S.sel = ''; S.open = {}; }   // not when a sheet closed
     S.tab = st.tab || 'home'; S.coach = st.coach || ''; S.page = st.page || '';
     render(); want();
   });

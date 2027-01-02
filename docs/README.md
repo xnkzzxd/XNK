@@ -4,7 +4,7 @@ One line per phase: letter, topic, folder, task range, status. Status: **built**
 Task status in every `TODO.md`: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` deferred or dropped by the owner.
 Brand story and strategy (meaning of XNK, logo philosophy, history, vision, mission, positioning, voice, content pillars, visual rules): [brand/](brand/README.md).
 Every feature, live and coming, in plain words: [Features.md](Features.md).
-Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique; never reuse one. The next free letter is **AZ**; the next free range is **T-4200** (T-3830 and T-3831 are used by phase S, T-3832 by phase N).
+Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique; never reuse one. The next free letter is **BA**; the next free range is **T-4250** (T-3830 and T-3831 are used by phase S, T-3832 by phase N).
 
 | Phase | Topic | Folder | Tasks | Status |
 | --- | --- | --- | --- | --- |
@@ -51,6 +51,7 @@ Rules for agents: [Agent.md](Agent.md). Phase letters and task ranges are unique
 | AW | Found on Google in Indonesia: name pages, city pages, free and studio pages, coach checklist, articles | [platform/SEO.md](platform/SEO.md) | T-4000…T-4049 | live 2027-01-01, coach checklist included; measuring 29 January and 26 March |
 | AX | Content Manager: carousel formulas, idea bank, covers, series, app screens that renew themselves, more papers | [konten/](konten/README.md) | T-4050…T-4099 | first release built 2027-01-01; second release planned (T-4063+) |
 | AY | Google Calendar for coaches, both ways | [kalender/](kalender/README.md) | T-4100…T-4199 | T-4100…T-4102 built 2027-01-01, off; needs the owner's Google project |
+| AZ | XNK HQ: next step first, alerts, automatic tips, DANA QR payments, open a coach's panel | [hq/](hq/README.md) | T-4200…T-4249 | approved 2027-01-02; release 1 built, waits for the owner's yes on the screenshots; the rest planned |
 | — | Smart watches and health apps (backlog, postponed by the owner) | [perangkat/](perangkat/README.md) | — | idea only |
 | — | Reminder texts: tone rules and sources of the science tips | [reminder/Sumber.md](reminder/Sumber.md) | — | built (2026-11) |
 

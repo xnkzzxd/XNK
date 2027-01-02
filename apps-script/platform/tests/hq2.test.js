@@ -90,6 +90,7 @@ test('health rules: error jump, late daily job, stopped clock, what counts as a 
 test('chat: numbers, built-in templates (tone, known fields) and the counted names', () => {
   const H = require('../adapters/hq2.js');
   assert.deepEqual(['0812-3456-7890', '+62 812 3456 7890', '81234567890', '+44 7700 900123', '12', ''].map(H.waDigits), ['6281234567890', '6281234567890', '6281234567890', '447700900123', '', '']);
+  for (const b of H.CHAT_BITS) assert.ok(!/\b(nggak|udah|banget|Anda|kamu|jangan)\b/i.test(b.text), b.key);
   for (const t of H.CHAT_TPL) {
     assert.match(t.text, /^Halo Coach \{nama\}, saya Zan dari XNK\./);
     assert.ok(!/\b(nggak|udah|banget|Anda|kamu|jangan)\b/i.test(t.text), t.key);
@@ -171,6 +172,49 @@ else {
     return { hq2, legacy, call, tok, mails, got, clock, added, health, healthOf };
   }
 
+  /** n completed sessions (made-up ids) on the day of ms. */
+  const sessions = async (slug, n, ms, from) => { for (let i = 0; i < n; i++) await sql`insert into sheet_rows (tenant_id, sheet, row_no, cells) values (${slug}, 'Schedules', ${(from || 2) + i}, ${sql.json(['s' + i, 'm1', 'Rahasia Nama', '0812', new Date(ms - 36e5).toISOString(), '', '', 'completed'])})`; };
+  const clients = async (slug, n, dmy) => {
+    await sql`update sheet_meta set n_rows = ${n + 1} where tenant_id = ${slug} and sheet = 'MemberData'`;
+    for (let i = 0; i < n; i++) await sql`insert into sheet_rows (tenant_id, sheet, row_no, cells) values (${slug}, 'MemberData', ${i + 2}, ${sql.json(['m' + i, 'Rahasia Nama', '0812', '', dmy])}) on conflict do nothing`;
+  };
+
+  test('Hari ini: one line per coach, most important first; steps, Nanti, the week and the summary (T-4200)', async () => {
+    const H = require('../adapters/hq2.js');
+    assert.deepEqual([[0, 0], [2, 9], [3, 3], [9, 2], [0, 1]].map(x => H.stepOf({ clients: x[0], sessions: x[1] })), ['daftar', 'klien', 'mulai', 'klien', 'klien']);
+    assert.equal(H.stepOf({ paying: true, clients: 0, sessions: 0 }), 'bayar');
+    const { call, clock } = await setup(), DAY = 864e5, T = clock.now();
+    const list = async () => (await call('hqHome')).todo.map(t => t.kind + ':' + t.slug + (t.more ? '+' + t.more : ''));
+    await clients('ani', 3, '31/2/2026'); await clients('budi', 2, '1/12/2026'); await clients('cici', 0);
+    await sessions('ani', 3, T); await sessions('ani', 2, T - 8 * DAY, 10);
+    assert.deepEqual(await list(), ['siap:ani', 'kosong:cici+1', 'sesi:budi'], 'cici also has a bill within a week');
+    let h = await call('hqHome');
+    assert.match(h.todo[0].why, /^3 klien, 5 sesi · trial sampai \d+ \w+\. Siap bayar$/);
+    assert.deepEqual(h.path, { daftar: 0, klien: 0, mulai: 1, bayar: 2 });
+    assert.deepEqual([h.week.sessions, h.week.before, h.week.first.slug], [3, 2, 'ani']);
+    assert.ok(!/Rahasia|0812|"m1"/.test(JSON.stringify([h, await call('hqCoach', 'ani'), await call('hqCoaches')])), 'no client data');
+    const c = await call('hqCoach', 'ani');
+    assert.deepEqual([c.next.kind, c.path.step, c.path.week, c.path.before, c.sum[0]], ['siap', 'mulai', 3, 2, '3 sesi dalam 7 hari, naik dari 2.']);
+    // Nanti: that line rests a week; something more important still shows.
+    await call('hqLater', 'ani', 'siap');
+    assert.deepEqual(await list(), ['kosong:cici+1', 'sesi:budi']);
+    assert.equal((await call('hqCoach', 'ani')).next.kind, 'siap', 'the coach page still says it');
+    await sql`insert into props (tenant_id, key, value) values ('ani', 'PLAN_PAY_REQ', ${JSON.stringify({ id: 'r1', status: 'menunggu', tier: 'pro30', cycle: 'bulanan', amount: 249000, at: new Date(T).toISOString() })})`;
+    assert.equal((await list())[0], 'bukti:ani');
+    await assert.rejects(call('hqLater', 'ani', 'bukti'), /tidak bisa ditunda/);
+    await sql`delete from props where key = 'PLAN_PAY_REQ'`;
+    clock.set(T + 7 * DAY);
+    assert.ok((await list())[0].startsWith('telat:cici'));
+    assert.ok((await list()).some(x => x.startsWith('siap:ani')), 'back after a week');
+    // A chat rests the soft lines, never a late bill.
+    await call('hqChatLog', 'ani', 'Siap bayar'); await call('hqChatLog', 'cici', 'Telat bayar');
+    const l = await list(); assert.ok(l[0].startsWith('telat:cici')); assert.ok(!l.some(x => x.includes('ani')));
+    // The owner's own account is not a customer.
+    await sql`update hq_coaches set slug = 'xnk' where slug = 'budi'`;
+    h = await call('hqHome');
+    assert.ok(!h.todo.some(t => t.slug === 'xnk')); assert.equal(h.path.bayar, 1);
+  });
+
   test('hq2 login: 90 days from the last visit; "Keluar di semua perangkat" ends every login', async () => {
     const { hq2, legacy, clock } = await setup();
     const login = async () => (await legacy.handle(JSON.stringify({ fn: 'pusatLogin', args: ['pin-rahasia-1'] }))).data.token;
@@ -203,7 +247,7 @@ else {
     assert.deepEqual(by('ani').chat, { name: '', wa: '447700900123', url: 'https://coach.xnkcoach.id/ani/' });
     assert.equal(by('cici').chat.wa, '');
     assert.equal(by('budi').last, '', 'a background write is not use');
-    assert.equal(d.chat.length, 7);
+    assert.equal(d.chat.length, 9);
 
     await U.useSeen(sql, 'budi', 'getAdminBootstrap', new Date(clock.now()));
     await U.useSeen(sql, 'budi', 'getAdminBootstrap', new Date(clock.now() + 1000));
@@ -219,8 +263,8 @@ else {
     c = (await call('hqChatDelete', 'halo')).chat;
     assert.match(c[0].text, /bergabung/); assert.ok(!c[0].changed);
     c = (await call('hqChatSave', { name: 'Lebaran', text: 'Halo {nama}\nLibur ya' })).chat;
-    assert.equal(c.length, 8); assert.ok(c[7].own); assert.equal(c[7].text, 'Halo {nama}\nLibur ya');
-    assert.equal((await call('hqChatDelete', c[7].key)).chat.length, 7);
+    assert.equal(c.length, 10); assert.ok(c[9].own); assert.equal(c[9].text, 'Halo {nama}\nLibur ya');
+    assert.equal((await call('hqChatDelete', c[9].key)).chat.length, 9);
     await assert.rejects(call('hqChatSave', { name: 'X', text: 'Hai {nomor}' }), /tidak dikenal/);
     await assert.rejects(call('hqChatSave', { key: 'xzz', name: 'X', text: 'Hai' }), /tidak ditemukan/);
 
@@ -230,6 +274,9 @@ else {
 
   test('follow-up: notes with a day, no client, quiet coaches, rest after a chat', async () => {
     const { call, clock } = await setup();
+    for (const s of ['budi', 'ani']) await sessions(s, 1, clock.now());   // past the "no session yet" line
+    await sql`update hq_subs set due = ${day(clock.now(), 90)} where slug = 'cici'`;
+    await sql`update sheet_meta set n_rows = 2 where tenant_id = 'ani'`;   // not full on Free
     const DAY = 864e5, kinds = async () => (await call('hqHome')).todo.filter(t => ['ikuti', 'sepi', 'kosong'].includes(t.kind)).map(t => t.kind + ':' + t.slug).sort();
     assert.deepEqual(await kinds(), [], 'nothing counted yet: nobody is called quiet');
     await U.useSeen(sql, 'budi', 'getAdminBootstrap', new Date(clock.now()));
@@ -266,7 +313,7 @@ else {
     assert.equal(list[0].name, 'Budi');
     const home = await call('hqHome');
     assert.deepEqual([home.counts.bayar, home.counts.trial, home.counts.all], [2, 1, 3]);
-    assert.deepEqual(home.todo.map(x => x.kind + ':' + x.slug).sort(), ['tempo:cici'], 'a trial shows from 3 days before its end');
+    assert.deepEqual(home.todo.map(x => x.kind + ':' + x.slug).sort(), ['sesi:ani', 'sesi:budi', 'sesi:cici'], 'one line per coach; a trial shows from 3 days before its end');
     assert.equal(home.money.next30, 399000 + 249000);
     assert.deepEqual(home.growth.weeks.reduce((a, b) => a + b, 0), 3);
     assert.equal(home.capacity[0].pct, 40);

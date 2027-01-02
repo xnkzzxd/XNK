@@ -1670,7 +1670,20 @@ const CHAT_TPL = [
   { key: 'telat', name: 'Telat bayar', text: 'Halo Coach {nama}, saya Zan dari XNK.\nPaket {paket} sudah lewat jatuh tempo {tanggal}, {jumlah}.\nKalau sudah transfer, buktinya bisa dikirim lewat panel: Pengaturan → Akun.\nKalau ada kendala, kabari saya ya.' },
   { key: 'sepi', name: 'Lama tidak aktif', text: 'Halo Coach {nama}, saya Zan dari XNK.\nBagaimana pengalaman memakai XNK sejauh ini?\nKalau ada yang membingungkan atau kurang pas, ceritakan ke saya ya. Saya bantu.' },
   { key: 'penuh', name: 'Klien penuh', text: 'Halo Coach {nama}, saya Zan dari XNK.\nKlien aktifnya sudah {klien} dari {batas} di paket {paket}.\nSupaya klien baru bisa masuk, paketnya bisa dinaikkan di panel: Pengaturan → Akun.' },
+  { key: 'siap', name: 'Siap bayar', text: 'Halo Coach {nama}, saya Zan dari XNK.\nSudah ada {klien} klien dan {sesi} sesi selesai di XNK. Senang melihatnya.\nKalau ingin menambah klien, paketnya bisa dipilih di panel: Pengaturan → Akun.\nKalau mau, saya bantu pilih paket yang pas ya.' },
+  { key: 'sesi', name: 'Belum ada sesi', text: 'Halo Coach {nama}, saya Zan dari XNK.\nKliennya sudah masuk ya.\nLangkah berikutnya: buat jadwal, lalu tekan Selesai setelah latihan.\nKalau mau, saya temani sesi pertamanya.' },
   { key: 'kabar', name: 'Kabar aplikasi', text: 'Halo Coach {nama}, saya Zan dari XNK.\nAda yang baru di aplikasi: {kabar}\nSilakan dicoba, lalu kabari saya pendapatnya ya.' },
+];
+// Chat builder (T-4210, no AI): sentences the owner can switch on in the chat sheet. One shows only when this coach has
+// every value in it.
+const CHAT_BITS = [
+  { key: 'angka', name: 'Angka pemakaian', text: 'Di XNK sudah ada {klien} klien dan {sesi} sesi selesai.' },
+  { key: 'fitur', name: 'Fitur yang belum dicoba', text: 'Ada {fitur} yang mungkin belum sempat dicoba.' },
+  { key: 'harga', name: 'Paket berikutnya', text: 'Paket {saran} {harga} per bulan, {isi}.' },
+  { key: 'diskon', name: 'Diskon', text: 'Untuk Coach ada diskon {diskon}.' },
+  { key: 'undang', name: 'Ajak coach lain', text: 'Kalau ada coach lain yang ikut berlangganan lewat link ini, Coach dapat 1 bulan gratis: {undangan}' },
+  { key: 'panduan', name: 'Panduan', text: 'Panduan singkatnya ada di https://xnkcoach.id/bantuan/' },
+  { key: 'telepon', name: 'Tawarkan telepon', text: 'Kalau lebih enak lewat telepon, kabari jam yang pas ya.' },
 ];
 // Features on the coach page and the panel calls that prove their use. Only calls a tap makes: pages the panel loads
 // ahead by itself (getFinancePage, getSettingsBundle, getClientBundle) prove nothing.
@@ -1687,9 +1700,34 @@ const USE_FEATURES = [
   ['Info & tips', ['saveContent']],
 ];
 
-// When a coach shows up in "Perlu tindakan" (Zan, 25 Dec 2026).
-const FOLLOW = { quietDays: 7, emptyDays: 3, trialDays: 3, restDays: 7 };
-const CHAT_FIELDS = ['nama', 'paket', 'tanggal', 'jumlah', 'klien', 'batas', 'alamat', 'kabar'];
+// T-4200 (docs/hq/README.md): the steps of a coach, what the owner does next, and the short summaries. Fixed rules, no AI.
+const FOLLOW = { quietDays: 7, emptyDays: 3, trialDays: 3, restDays: 7, dueDays: 7, noSesDays: 7, laterDays: 7 };
+const START = { clients: 3, sessions: 3 };
+/** Order of "Hari ini", top first. */
+const NEXT = ['bukti', 'telat', 'siap', 'penuh', 'trial', 'gratis', 'ikuti', 'kosong', 'sesi', 'sepi', 'tempo'];
+const NO_LATER = ['bukti'];                                   // money that waits cannot be put away
+const RESTS = ['siap', 'penuh', 'kosong', 'sesi', 'sepi'];    // quiet for a week after a chat, or while a follow-up day is set
+const STEPS = ['daftar', 'klien', 'mulai', 'bayar'];
+const stepOf = (p) => (p.paying ? 'bayar' : p.clients >= START.clients && p.sessions >= START.sessions ? 'mulai' : p.clients > 0 || p.sessions > 0 ? 'klien' : 'daftar');
+/**
+ * Two or three short sentences about one coach. p = {step, clients, sessions, week, before}; act = activity();
+ * quiet = days without the panel (null = unknown).
+ */
+function coachSummary(p, act, quiet) {
+  const out = [], needC = Math.max(0, START.clients - p.clients), needS = Math.max(0, START.sessions - p.sessions);
+  if (!p.clients && !p.sessions) out.push('Belum ada klien.');
+  else if (p.step === 'klien') out.push('Untuk mulai kurang ' + [needC ? needC + ' klien' : '', needS ? needS + ' sesi selesai' : ''].filter(Boolean).join(' dan ') + '.');
+  if (p.sessions) {
+    out.push(!p.week ? 'Tidak ada sesi selesai dalam 7 hari.' : p.week + ' sesi dalam 7 hari, ' + (p.week > p.before ? 'naik dari ' + p.before : p.week < p.before ? 'turun dari ' + p.before : 'sama seperti minggu lalu') + '.');
+  }
+  if (quiet != null && quiet >= FOLLOW.quietDays) out.push('Panel tidak dibuka ' + quiet + ' hari.');
+  else if (act) {
+    const used = act.use.filter(u => u.days).sort((a, b) => b.days - a.days).slice(0, 2).map(u => u.name);
+    if (used.length) out.push('Paling sering: ' + used.join(', ') + '.');
+  }
+  return out.slice(0, 3);
+}
+const CHAT_FIELDS = ['nama', 'paket', 'tanggal', 'jumlah', 'klien', 'batas', 'alamat', 'kabar', 'sesi'];
 
 /** WhatsApp digits for wa.me, or '' when it is not a number. */
 function waDigits(v) {
@@ -1800,6 +1838,7 @@ function createHq2(o) {
 
   const iso = t => new Date(t == null ? now() : t).toISOString();
   const today = () => new Date(now() + WIB).toISOString().slice(0, 10);
+  const OWNER = o.ownerTenant || 'xnk';       // the owner's own coach account: not a customer
   const errMsg = e => String(e && e.message ? e.message : e);
   const bad = m => new Error(m);
   const rp = n => 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
@@ -1843,7 +1882,7 @@ function createHq2(o) {
     const X = { coaches: {}, order: [] };
     for (const r of await tx`select * from hq_coaches order by registered_at, slug`) {
       X.coaches[r.slug] = { slug: r.slug, exec: r.exec, at: iso(r.registered_at), source: r.source || '', inactive: r.inactive === true, hidden: r.hidden === true,
-        out: r.out_state || null, status: r.status || null, sub: null, plan: {}, pays: [], perks: {}, uses: [], tenant: null, last: '', quiet: null, notes: [], chatAt: '', chat: null, rows: null, refs: [], ref: null };
+        out: r.out_state || null, status: r.status || null, sub: null, plan: {}, pays: [], perks: {}, uses: [], tenant: null, last: '', quiet: null, notes: [], chatAt: '', chat: null, rows: null, work: null, refs: [], ref: null };
       X.order.push(r.slug);
     }
     const C = s => X.coaches[s];
@@ -1896,6 +1935,22 @@ function createHq2(o) {
         const own = p.SITE_URL && !/^https:\/\/app\.xnkcoach\.id\//.test(p.SITE_URL) ? p.SITE_URL : '';
         c.chat = { name: me ? me.name : '', wa: (me && me.wa) || waDigits(c.tenant && c.tenant.wa), url: p.PANEL_URL || own || 'https://coach.xnkcoach.id/' + slug + '/' };
       });
+    }
+    // Steps (T-4200): totals and days per coach from their own sheets. Counts only: no client name or ID leaves the query.
+    // make_date(…, 1) + (day − 1) never fails on a typed date like 31/2.
+    if (await has(tx, 'sheet_rows')) {
+      const t = today();
+      for (const r of await tx`with s as (select tenant_id, ((cells->>4)::timestamptz at time zone 'Asia/Jakarta')::date as d from sheet_rows
+            where tenant_id = any(${X.order}) and sheet = 'Schedules' and row_no > 1 and cells->>7 = 'completed' and cells->>4 ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$')
+          select tenant_id, count(*)::int as n, count(*) filter (where d > ${t}::date - 7 and d <= ${t}::date)::int as week,
+            count(*) filter (where d > ${t}::date - 14 and d <= ${t}::date - 7)::int as before, (array_agg(d order by d))[${START.sessions}::int]::text as third
+          from s group by tenant_id`) C(r.tenant_id).work = { n: r.n, week: r.week, before: r.before, third: r.third || '', first: '', thirdC: '' };
+      for (const r of await tx`with m as (select tenant_id, regexp_match(cells->>4, '^([0-9]{1,2})/([0-9]{1,2})/([0-9]{4})') as a from sheet_rows
+            where tenant_id = any(${X.order}) and sheet = 'MemberData' and row_no > 1 and coalesce(cells->>0, '') <> ''),
+          d as (select tenant_id, make_date(greatest(a[3]::int, 1), least(greatest(a[2]::int, 1), 12), 1) + (least(greatest(a[1]::int, 1), 31) - 1) as d from m where a is not null)
+          select tenant_id, min(d)::text as first, (array_agg(d order by d))[${START.clients}::int]::text as third from d group by tenant_id`) {
+        const c = C(r.tenant_id); c.work = Object.assign(c.work || { n: 0, week: 0, before: 0, third: '' }, { first: r.first || '', thirdC: r.third || '' });
+      }
     }
     if (await has(tx, 'sheet_meta')) {
       for (const r of await tx`select tenant_id, n_rows from sheet_meta where sheet = 'MemberData'`) if (C(r.tenant_id)) C(r.tenant_id).rows = Math.max(0, Number(r.n_rows) - 1);
@@ -1952,7 +2007,11 @@ function createHq2(o) {
       if (d || b.parts.length) groups.push('diskon');
       if (st.state === 'tenggang' || st.state === 'turun') groups.push('telat');
     }
+    const w = c.work || {}, path = { clients: c.rows || 0, sessions: w.n || 0, week: w.week || 0, before: w.before || 0, first: w.first || '',
+      started: w.third && w.thirdC ? (w.third > w.thirdC ? w.third : w.thirdC) : '' };
+    path.step = c.out || c.slug === OWNER ? '' : stepOf({ paying: groups.indexOf('bayar') !== -1 && !c.inactive, clients: path.clients, sessions: path.sessions });
     return {
+      path, reward: rewardOf(c),
       slug: c.slug, name: (c.tenant && c.tenant.brand) || c.slug, email: s.email || (c.tenant && c.tenant.email) || '', source: c.source,
       panel: appUrl + '/' + c.slug + '/', tier: s.tier, plan: tr ? 'Pro trial' : tierName(s.tier, c.plan.custom), cycle: s.cycle, price: s.price, bill: b.price,
       due: s.due, state: st.state, days: st.days, trial: tr ? s.trial : '', free: f ? { tier: f.tier, name: tierName(f.tier, c.plan.custom), until: f.until, after: f.after, afterTier: f.afterTier } : null,
@@ -1972,10 +2031,12 @@ function createHq2(o) {
       invite: Object.assign(inviteOf(c), { list: c.refs.map(x => ({ slug: x.invited, signed: x.signed, paid: x.paid, rewarded: x.rewarded })) }),
       notes: c.notes.slice(0, 30),
       invitedBy: c.ref ? c.ref.inviter : '',
+      next: nexts(X, [r], X.waiting || [], true)[0] || null,
       synced: c.plan.pushed ? { at: c.plan.pushed.at || '', error: c.plan.pushed.error || '' } : null,
       log: logRows || [],
     });
   }
+  async function viewOf(X, slug) { X.waiting = await proofs(); return coachView(X, slug, await logOf(slug)); }
   async function logOf(slug, limit) {
     const rows = slug ? await sql`select * from hq_log where slug = ${slug} order by id desc limit ${limit || 30}` : await sql`select * from hq_log order by id desc limit ${limit || 50}`;
     return rows.map(r => ({ at: iso(r.at), slug: r.slug, what: r.what, by: r.by, notified: r.notified === true }));
@@ -2087,42 +2148,98 @@ function createHq2(o) {
     return { weeks, thisWeek: weeks[7], active, freeToPaid: paid, viaInvite: refs };
   }
 
-  /** Zan, 25 Dec 2026: the owner's own follow-up day, 7 days without use, no client 3 days after sign-up. The last two rest
-   *  for a week after a chat, and while a follow-up day is set, so a coach who was just contacted is not listed again. */
-  function followUps(X, rows) {
-    const out = [], t = today();
+  const dShort = d => { const p = String(d || '').split('-'); return p.length === 3 ? Number(p[2]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'][Number(p[1]) - 1] : ''; };
+  const cash = (n, cur) => (cur === 'USD' ? '$' + (Number(n) % 100 ? (n / 100).toFixed(2) : n / 100) : rp(n));
+  const inDays = d => (d < 0 ? '' : d === 0 ? 'hari ini' : d === 1 ? 'besok' : d + ' hari lagi');
+
+  /**
+   * "Hari ini" (T-4200): one line per coach, the most important one of NEXT; more = how many others apply.
+   * all = the coach page: show it even while the coach rests after a chat or was put away ("Nanti").
+   */
+  function nexts(X, rows, waiting, all) {
+    const t = today(), out = [], later = X.later || {};
     rows.forEach((r) => {
-      const c = X.coaches[r.slug];
+      const c = X.coaches[r.slug], s = c.sub, p = r.path, found = {};
       if (r.out) return;
-      const open = c.notes.filter(n => n.follow && !n.done), due = open.filter(n => n.follow <= t);
-      due.forEach(n => out.push({ kind: 'ikuti', slug: r.slug, name: r.name, id: n.id, text: n.text, follow: n.follow, days: P.dayDiff_(t, n.follow) }));
-      if (r.inactive || open.length || (c.chatAt && now() - Date.parse(c.chatAt) < FOLLOW.restDays * 864e5)) return;
-      const age = Math.floor((now() - Date.parse(r.since)) / 864e5);
-      if (age >= FOLLOW.emptyDays && r.clients.used === 0) out.push({ kind: 'kosong', slug: r.slug, name: r.name, age });
-      else if (r.quiet != null && r.quiet >= FOLLOW.quietDays) out.push({ kind: 'sepi', slug: r.slug, name: r.name, quiet: r.quiet });
+      const add = (kind, why, x) => { if (!found[kind]) found[kind] = Object.assign({ kind, slug: r.slug, name: r.name, why }, x); };
+      const pf = waiting.filter(x => x.slug === r.slug)[0];
+      if (pf) add('bukti', 'Bukti bayar ' + cash(pf.amount, pf.cur) + ' · ' + tierName(pf.tier, c.plan.custom), { id: pf.id, tier: pf.tier, cycle: pf.cycle, amount: pf.amount, cur: pf.cur });
+      const open = c.notes.filter(n => n.follow && !n.done), due = open.filter(n => n.follow <= t).sort((a, b) => (a.follow < b.follow ? -1 : 1))[0];
+      if (due) add('ikuti', due.text, { id: due.id, text: due.text, follow: due.follow, days: P.dayDiff_(t, due.follow) });
+      if (!r.inactive && r.slug !== OWNER) {
+        const f = R.freeOf(ctxOf(c)), freeOver = d => !!f && (!f.until || f.until >= d);
+        if (s.plan === 'bulanan' && s.due && !freeOver(s.due)) {
+          const d = P.dayDiff_(t, s.due), money = cash(s.cur === 'USD' ? s.price : r.bill, s.cur);
+          if (d < 0) add('telat', 'Telat ' + (-d) + ' hari · ' + money, { days: d, date: s.due });
+          else if (d <= FOLLOW.dueDays) add('tempo', 'Jatuh tempo ' + dShort(s.due) + ' · ' + money, { days: d, date: s.due });
+        }
+        const rest = !all && (open.length > 0 || !!(c.chatAt && now() - Date.parse(c.chatAt) < FOLLOW.restDays * 864e5));
+        const soft = (kind, why, x) => { if (!rest) add(kind, why, x); };
+        const full = r.clients.max > 0 && r.clients.used != null && r.clients.used >= r.clients.max;
+        if (p.step === 'mulai' && s.tier === 'free' && !f) soft('siap', p.clients + ' klien, ' + p.sessions + ' sesi' + (r.trial ? ' · trial sampai ' + dShort(r.trial) : full ? ' · klien penuh' : '') + '. Siap bayar', {});
+        if (full) soft('penuh', 'Klien penuh ' + r.clients.used + '/' + r.clients.max + ' · ' + r.plan, {});
+        const ends = (kind, what, date) => { const d = P.dayDiff_(t, date); if (d >= 0 && d <= FOLLOW.trialDays) add(kind, what + ' habis ' + dShort(date) + ' · ' + inDays(d), { days: d, date }); };
+        if (r.trial) ends('trial', 'Trial', r.trial);
+        if (f && f.until) ends('gratis', 'Akses gratis', f.until);
+        const age = Math.floor((now() - Date.parse(r.since)) / 864e5), sinceFirst = p.first ? P.dayDiff_(p.first, t) : age;
+        if (!p.clients && !p.sessions && age >= FOLLOW.emptyDays) soft('kosong', 'Belum ada klien · daftar ' + age + ' hari lalu', { age });
+        if (p.clients > 0 && !p.sessions && Math.min(age, sinceFirst) >= FOLLOW.noSesDays) soft('sesi', p.clients + ' klien, belum ada sesi selesai', { age: sinceFirst });
+        if (r.quiet != null && r.quiet >= FOLLOW.quietDays) soft('sepi', r.quiet + ' hari tidak membuka panel', { quiet: r.quiet });
+      }
+      let list = NEXT.filter(k => found[k]);
+      // "Nanti" hides that reason and everything less important, never something more important that comes up later.
+      const L = later[r.slug];
+      if (!all && L && L.until > t && NEXT.indexOf(L.kind) !== -1) list = list.filter(k => NO_LATER.indexOf(k) !== -1 || NEXT.indexOf(k) < NEXT.indexOf(L.kind));
+      if (list.length) out.push(Object.assign(found[list[0]], { more: list.length - 1 }));
     });
-    const rank = { ikuti: 0, kosong: 1, sepi: 2 };
-    return out.sort((a, b) => rank[a.kind] - rank[b.kind] || (b.quiet || b.age || 0) - (a.quiet || a.age || 0));
+    const big = x => (x.kind === 'telat' ? -x.days : x.kind === 'trial' || x.kind === 'gratis' || x.kind === 'tempo' || x.kind === 'ikuti' ? -x.days : x.quiet || x.age || 0);
+    return out.sort((a, b) => NEXT.indexOf(a.kind) - NEXT.indexOf(b.kind) || big(b) - big(a));
+  }
+  async function laterGet() { const v = await setGet('LATER'); return v && typeof v === 'object' ? v : {}; }
+  /** "Nanti": put this coach's line away for a week. */
+  async function hqLater(token, slug, kind) {
+    await requireOwner(token);
+    slug = await need(sql, slug, true);
+    if (NEXT.indexOf(kind) === -1 || NO_LATER.indexOf(kind) !== -1) throw bad('Baris ini tidak bisa ditunda.');
+    const t = today(), until = P.addDays_(t, FOLLOW.laterDays);
+    await locked(async (tx) => {
+      const r = await tx`select value from hq_settings where key = 'LATER'`, v = r.length && r[0].value && typeof r[0].value === 'object' ? r[0].value : {}, keep = {};
+      Object.keys(v).forEach((k) => { if (v[k].until > t) keep[k] = v[k]; });
+      keep[slug] = { kind, until };
+      await tx`insert into hq_settings (key, value) values ('LATER', ${tx.json(keep)}) on conflict (key) do update set value = excluded.value`;
+    });
+    return { until };
+  }
+  /** The last 7 days over all coaches (T-4210, fixed rules): numbers and coach names only. */
+  function weekReview(X, rows, todo) {
+    const t = today(), from = P.addDays_(t, -6), mine = rows.filter(r => !r.out && r.slug !== OWNER), who = r => ({ slug: r.slug, name: r.name });
+    const wib = x => new Date(Date.parse(x) + WIB).toISOString().slice(0, 10), fresh = d => !!d && d >= from && d <= t;
+    return {
+      sessions: mine.reduce((n, r) => n + r.path.week, 0), before: mine.reduce((n, r) => n + r.path.before, 0),
+      new: mine.filter(r => fresh(wib(r.since))).map(who),
+      started: mine.filter(r => fresh(r.path.started)).map(who),
+      paid: mine.filter(r => X.coaches[r.slug].pays.some(p => p.amount > 0 && fresh(P.validDate_(p.date) ? p.date : String(p.at).slice(0, 10)))).map(who),
+      quiet: mine.filter(r => r.quiet != null && r.quiet >= FOLLOW.quietDays && r.quiet < FOLLOW.quietDays * 2).map(who),
+      first: todo.length ? { slug: todo[0].slug, name: todo[0].name, why: todo[0].why } : null,
+    };
   }
 
   async function home() {
     const X = await snapshot(), rows = X.order.map(s => row(X.coaches[s])), M = money(X), waiting = await proofs();
     const count = g => rows.filter(r => r.groups.indexOf(g) !== -1).length;
-    const todo = [];
-    waiting.forEach(p => todo.push({ kind: 'bukti', slug: p.slug, id: p.id, tier: p.tier, cycle: p.cycle, amount: p.amount, cur: p.cur, at: p.at }));
-    M.due.filter(d => d.days <= (d.kind === 'trial' ? FOLLOW.trialDays : 7)).forEach(d => todo.push(Object.assign({}, d, { kind: d.kind === 'tagihan' ? (d.days < 0 ? 'telat' : 'tempo') : d.kind })));
-    rows.filter(r => r.tag === 'penuh').forEach(r => todo.push({ kind: 'penuh', slug: r.slug, name: r.name, used: r.clients.used, max: r.clients.max, plan: r.plan }));
-    todo.push(...followUps(X, rows));
+    X.later = await laterGet();
+    const todo = nexts(X, rows, waiting, false), week = weekReview(X, rows, todo), path = {};
+    STEPS.forEach((k) => { path[k] = rows.filter(r => r.path.step === k).length; });
     const cap = await capacity();
     if (health) {
       const sick = await health.problems(cap);
-      if (sick.length) todo.unshift({ kind: 'sehat', n: sick.length, text: sick[0].text });
+      if (sick.length) todo.unshift({ kind: 'sehat', slug: '', name: 'Kesehatan', why: sick[0].text, n: sick.length, text: sick[0].text, more: sick.length - 1 });
     }
     return {
       today: today(), counts: { all: rows.filter(r => !r.out).length, bayar: count('bayar'), trial: count('trial'), free: count('free'), gratis: count('gratis'), diskon: count('diskon'), telat: count('telat'), nonaktif: count('nonaktif') },
       money: { month: M.month, in: M.monthIn, lastMonth: M.lastMonth, next30: M.next30, waiting: waiting.filter(p => p.cur !== 'USD').reduce((n, p) => n + (Number(p.amount) || 0), 0), waitingN: waiting.length,
         usd: { in: M.usd.monthIn, lastMonth: M.usd.lastMonth, next30: M.usd.next30, waiting: waiting.filter(p => p.cur === 'USD').reduce((n, p) => n + (Number(p.amount) || 0), 0) } },
-      todo, growth: growth(X), capacity: cap, payments: M.payments.slice(0, 5), codes: (await codesAll()).slice(0, 5), banners: await bannersOn(),
+      todo, path, week, growth: growth(X), capacity: cap, payments: M.payments.slice(0, 5), codes: (await codesAll()).slice(0, 5), banners: await bannersOn(),
     };
   }
 
@@ -2156,7 +2273,7 @@ function createHq2(o) {
     const X = await snapshot();
     const told = notify === true && msg ? await tell(X, slug, msg[0], msg[1]) : false;
     await log(slug, what, 'owner', told);
-    const out = { coach: coachView(X, slug, await logOf(slug)), notified: told };
+    const out = { coach: await viewOf(X, slug), notified: told };
     if (notice) out.notice = notice;
     if (notify === true && !told) out.notice = (out.notice ? out.notice + ' ' : '') + 'Coach belum diberi tahu (email belum diatur).';
     return out;
@@ -2197,7 +2314,7 @@ function createHq2(o) {
   async function hqCoaches(token) {
     await requireOwner(token);
     const X = await snapshot();
-    return { coaches: X.order.map(s => row(X.coaches[s])), chat: await chatAll() };
+    return { coaches: X.order.map(s => row(X.coaches[s])), chat: await chatAll(), bits: CHAT_BITS };
   }
 
   // ── Chat with coaches (T-3670): templates only; the page opens wa.me and the owner sends ────────────────────────
@@ -2286,7 +2403,8 @@ function createHq2(o) {
     await requireOwner(token);
     const X = await snapshot();
     if (!X.coaches[slug]) throw bad('Coach tidak terdaftar.');
-    return Object.assign(coachView(X, slug, await logOf(slug)), { act: await activity(slug) });
+    const act = await activity(slug), v = await viewOf(X, slug);
+    return Object.assign(v, { act, sum: coachSummary(v.path, act, v.quiet) });
   }
 
   async function hqCoachAdd(token, data, notify) {
@@ -2311,7 +2429,7 @@ function createHq2(o) {
     const told = await tell(X, slug, 'akun XNK Coach Anda sudah dibuat', 'Akun coach Anda sudah siap.\nAlamat: ' + appUrl + '/' + slug + '/\nPIN masuk: ' + made.pin + '\n\nGanti PIN setelah masuk (Pengaturan → Keamanan).');
     await log(slug, 'Coach dibuat (' + (start === 'trial' ? 'Pro trial 14 hari' : tierName(start)) + ')', 'owner', told);
     if (start !== 'trial') await sync(slug, true);
-    const out = { coach: coachView(await snapshot(), slug, await logOf(slug)), notified: told };
+    const out = { coach: await viewOf(await snapshot(), slug), notified: told };
     if (!told) out.notice = 'Coach dibuat, tetapi email PIN belum terkirim. Pakai "Reset PIN" lagi nanti.';
     return out;
   }
@@ -2384,7 +2502,7 @@ function createHq2(o) {
     const X = await snapshot();
     const told = await tell(X, slug, 'PIN baru panel coach', 'PIN masuk panel coach Anda diganti oleh XNK.\nPIN baru: ' + pin + '\n\nGanti PIN setelah masuk (Pengaturan → Keamanan).');
     await log(slug, 'PIN direset', 'owner', told);
-    const out = { coach: coachView(X, slug, await logOf(slug)), notified: told };
+    const out = { coach: await viewOf(X, slug), notified: told };
     if (!told) { out.notice = 'Email ke coach belum bisa dikirim. PIN baru: ' + pin; out.pin = pin; }
     return out;
   }
@@ -2393,7 +2511,7 @@ function createHq2(o) {
     await requireOwner(token);
     const r = await legacy.call('pusatLeave', token, String(slug || ''), confirm);
     await log(slug, 'Akun ditutup, data dihapus ' + r.deleteOn, 'owner', false);
-    return { result: r, coach: coachView(await snapshot(), slug, await logOf(slug)) };
+    return { result: r, coach: await viewOf(await snapshot(), slug) };
   }
 
   // ── Plans ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -2867,7 +2985,7 @@ function createHq2(o) {
     hqCodeSave, hqCodeDelete, hqCodeApply, hqBannerSave, hqBannerStop,
     hqHealth, hqHealthAlert, hqLogoutAll,
     hqChatSave, hqChatDelete, hqChatLog,
-    hqNoteSave, hqNoteDone, hqNoteDelete,
+    hqNoteSave, hqNoteDone, hqNoteDelete, hqLater,
   };
   const owns = fn => typeof fn === 'string' && Object.prototype.hasOwnProperty.call(API, fn);
 
@@ -2891,7 +3009,7 @@ function createHq2(o) {
   return { health, handle, owns, tick, quote, coachInfo, live: async () => String(await setGet('HQ2_LIVE') || '') === '1', useCode: (slug, code) => useCode(slug, String(code || '').toUpperCase().trim(), 'coach'), bannerFor, refRecord };
 }
 
-module.exports = { USE_FEATURES, createHq2, rules, INACTIVE_NOTE, CHAT_TPL, CHAT_FIELDS, waDigits, pickPerson };
+module.exports = { USE_FEATURES, createHq2, rules, INACTIVE_NOTE, CHAT_TPL, CHAT_BITS, CHAT_FIELDS, NEXT, stepOf, coachSummary, waDigits, pickPerson };
 
   })(m2, m2.exports);
   var m3 = { exports: {} };
