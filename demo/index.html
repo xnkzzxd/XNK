@@ -28823,7 +28823,7 @@ button.gzu-r:not(:disabled) { cursor: pointer; }
     x.font = '700 40px Inter, sans-serif'; x.fillText(pp.order.merchant, w / 2, 70, w - 60);
     x.font = '800 56px Inter, sans-serif'; x.fillText(ppRp(pp.order.amount), w / 2, 136, w - 60);
     c.toBlob(function (b) {
-      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'QRIS-XNK.png';
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'QRIS-paket.png';
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 30000);
       window.showToast('QR disimpan. Buka aplikasi bayar, lalu pilih dari galeri.');
     }, 'image/png');
