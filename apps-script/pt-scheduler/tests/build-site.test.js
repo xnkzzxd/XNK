@@ -25,7 +25,7 @@ test('the site holds the published files and the two static builds, and nothing 
     for (const p of ['next/index.html', 'next/config.js', 'next/landing/index.html', 'next/landing/config.js']) assert.ok(has(p), p);
     assert.match(fs.readFileSync(path.join(dir, 'next', 'config.js'), 'utf8'), /"site":"app"/);
     assert.match(fs.readFileSync(path.join(dir, 'next', 'landing', 'config.js'), 'utf8'), /"site":"landing"/);
-    for (const p of ['docs', 'apps-script', 'android', 'ios', 'capacitor', '.github', 'CLAUDE.md', 'README.md', '_config.yml', '.git']) assert.ok(!has(p), p + ' must not be published');
+    for (const p of ['docs', 'apps-script', 'android', 'android-dana-test', 'ios', 'capacitor', '.github', 'CLAUDE.md', 'README.md', '_config.yml', '.git']) assert.ok(!has(p), p + ' must not be published');
     // the root page is the static panel; the old wrapper is kept at /legacy/ (source: index.html at the repo root)
     const rootHtml = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
     assert.match(rootHtml, /<script src="config\.js"><\/script>/);
